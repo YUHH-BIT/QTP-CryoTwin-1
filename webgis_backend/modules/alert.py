@@ -25,6 +25,12 @@ RISK_LEVELS = [
     {"level": 5, "name": "高", "min": 0.8, "max": 1.01, "color": "#d7191c"},
 ]
 
+# 危险性 H 的固定自然断点（1980—2023 年 p99 最大强度场，Jenks 五级）。
+# 仅用于危险性图层分级；暴露度、脆弱度与综合风险仍用分位数分级。
+# 来源：validation/flood_hazard_truthcheck/outputs_v2/危险性栅格/危险性_自然断点_1980-2023.tif
+HAZARD_JENKS_BREAKS = (0.745333165, 0.842614412, 0.947943658, 1.088554204)
+HAZARD_JENKS_REFERENCE = "1980-01-01/2023-12-31 p99"
+
 # 脆弱性常数（项目无人口/土地利用/建筑结构等真实脆弱性数据，采用简化常数）
 VULNERABILITY_CONST = 0.5
 
@@ -1171,6 +1177,17 @@ def flood_risk_assessment():
             level_grid[~valid_mask] = 0
             return level_grid
 
+        def _classify_hazard_fixed(values, valid_mask):
+            """危险性 H 按固定自然断点分级；0 表示无效，1—5 低到高。"""
+            level_grid = np.zeros(values.shape, dtype=np.uint8)
+            valid_vals = values[valid_mask]
+            if valid_vals.size > 0:
+                level_grid[valid_mask] = (
+                    np.digitize(valid_vals, HAZARD_JENKS_BREAKS, right=True) + 1
+                ).astype(np.uint8)
+            level_grid[~valid_mask] = 0
+            return level_grid
+
         level_grid = _classify_into_levels(risk_grid, hazard_valid)
 
         # 7. 写输出栅格
@@ -1188,7 +1205,8 @@ def flood_risk_assessment():
             return f"/backend-static/risk_results/{name}"
 
         risk_url = _write_tif(f"{stamp}_risk.tif", level_grid, np.uint8)
-        hazard_url = _write_tif(f"{stamp}_hazard.tif", _classify_into_levels(hazard_norm, hazard_valid), np.uint8)
+        # 危险性 H 用固定自然断点；hazard_norm 仍用于上面的 Risk 合成。
+        hazard_url = _write_tif(f"{stamp}_hazard.tif", _classify_hazard_fixed(hazard_grid, hazard_valid), np.uint8)
         exposure_url = _write_tif(f"{stamp}_exposure.tif", _classify_into_levels(exposure_norm, hazard_valid), np.uint8)
         # 脆弱性：归一化连续值 → 分级 1-5（与危险性/暴露度一致），非淹没区 0
         vulnerability_level_grid = _classify_into_levels(vulnerability_grid, hazard_valid)
@@ -1281,7 +1299,10 @@ def flood_risk_assessment():
                            "顶层 H/E/V 权重由熵权×AHP先验混合赋权(凸组合)，暴露度5维由熵权赋权，"
                            "亦可由用户自定义覆盖"),
                 "composite_model": composite_model,
-                "hazard_source": "flood_inundation 时段最大值归一化",
+                "hazard_source": "flood_inundation 时段最大值（固定自然断点分级）",
+                "hazard_class_method": "jenks_fixed",
+                "hazard_breaks": [round(float(x), 6) for x in HAZARD_JENKS_BREAKS],
+                "hazard_reference": HAZARD_JENKS_REFERENCE,
                 "exposure_source": ("县域GDP/人口/耕地/粮食/牲畜 多指标 IDW + OSM landuse 像素调制"
                                     if use_osm else
                                     "县域GDP/人口/耕地/粮食/牲畜 IDW 插值（OSM 权重缺失，未调制）"),
