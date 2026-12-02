@@ -1,19 +1,13 @@
 # -*- coding: utf-8 -*-
-"""留出期洪水危险性真实性检验（A 覆盖度 + B 区分能力）。
+"""留出期洪水危险性验证：生成验证点位等级表（当前表 1 的数据源）。
 
-严格按《验证方法设计_20261123.md》执行：
-    阈值/危险性：1980-01-01 ~ 2023-12-31
-    验证点位：2024-01-01 ~ 2025-12-31 的 SHP 事件点
-    负样本：全域有效区内随机点，按距河流距离分层，数量与正样本 1:1
-    位置容差：0/1/3/5 km（主口径 1 km，窗口内取最大等级）
-    不确定度：1000 次有放回 bootstrap（95% 分位区间）
+建图：1980-01-01 ~ 2023-12-31；验证：2024—2025 年 SHP 事件点。
+负样本：全域有效区随机点，按距河流距离分层，数量与正样本 1:1。
+主口径：1 km 窗口内取最大等级。
+输出：outputs_v2/验证点位等级表.tsv。
 
-输入：
-    outputs_v2/hazard/{start}_to_{end}_basin-all_hazard_p{q}.tif
-输出：
-    outputs_v2/hit_rate_holdout.md / auc_holdout.md / metrics_summary.csv
-    outputs_v2/points_holdout_levels.tsv
-    outputs_v2/figures/*.png|pdf
+早期 A/B 报告、ROC 图与指标 CSV 仍会随脚本输出，但不进入当前论文/PPT；
+当前表 1 由 TSV 汇总为 outputs_v2/指标_逐级命中率.csv。
 """
 import argparse
 import os

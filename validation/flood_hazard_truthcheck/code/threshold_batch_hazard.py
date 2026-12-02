@@ -53,6 +53,8 @@ def main():
     ap.add_argument("--quantiles", default="10,50,90,95,99")
     ap.add_argument("--start", required=True)
     ap.add_argument("--end", required=True)
+    ap.add_argument("--save_continuous", action="store_true",
+                    help="另存逐像元最大淹没强度（float32），供自然断点分级使用")
     args = ap.parse_args()
 
     quantiles = [int(q) for q in args.quantiles.split(",") if q.strip()]
@@ -116,6 +118,14 @@ def main():
         field = haz[k]
         if bmask is not None:
             field = np.where(bmask, field, 0.0).astype(np.float32)
+        if args.save_continuous:
+            cont_profile = profile.copy()
+            cont_profile.update(dtype="float32", nodata=0.0)
+            cont_path = os.path.join(
+                args.out_dir, "危险性强度_p%d_%s_to_%s.tif" % (q, args.start, args.end))
+            with rasterio.open(cont_path, "w", **cont_profile) as dst:
+                dst.write(field.astype(np.float32), 1)
+            print("  连续强度场 → %s" % os.path.basename(cont_path))
         valid_mask = field > 0
         vals = field[valid_mask]
         if vals.size == 0:
