@@ -232,7 +232,7 @@
         console.error('[scene3d] build failed', err);
         var msg = (err && err.message ? err.message : String(err));
         setStatus('三维场景初始化失败 ' + BUILD + '：' + msg +
-          '。若尚未生成三维数据，请先运行 scripts/build_3d_tiles.py。', true);
+          '。若尚未生成三维数据，请先运行 research/pipeline/preprocess/build_3d_tiles.py。', true);
         showOverlay('<strong>三维场景初始化失败</strong><br><span class="sub">' +
           BUILD + ' · ' + msg + '</span><br>' +
           '<span class="sub">检查 /cesium/Cesium.js 与 /tiles3d/tp_full/terrain/layer.json 是否可访问</span>',
@@ -466,7 +466,7 @@
         sel.innerHTML = '';
         if (state.regions.length === 0) {
           sel.innerHTML = '<option>无可用区域</option>';
-          $('scene3d-layer-list').textContent = '未找到三维区域（请先运行 scripts/build_3d_tiles.py）';
+          $('scene3d-layer-list').textContent = '未找到三维区域（请先运行 research/pipeline/preprocess/build_3d_tiles.py）';
           return;
         }
         state.regions.forEach(function (r, i) {

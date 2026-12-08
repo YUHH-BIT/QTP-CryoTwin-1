@@ -619,7 +619,7 @@ def api_flood_inundation():
                     if thr_aligned:
                         current_app.logger.warning(
                             f'阈值场 {threshold} 与径流网格不一致，本请求已临时重投影。'
-                            f'建议先执行 Training/input/fix_grid_consistency.py 预先对齐，'
+                            f'建议先执行 research/pipeline/train/preprocessing/fix_grid_consistency.py 预先对齐，'
                             f'避免每个请求都付出重采样开销。')
                     _check_scale_consistency(runoff_data, threshold_data,
                                              threshold, current_app.logger)

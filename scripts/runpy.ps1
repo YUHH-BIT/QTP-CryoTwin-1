@@ -5,8 +5,9 @@
 #       此脚本把两个坑一次性封装掉：
 #
 #   坑1  项目目录名 QTP‑CryoTwin 含非断行连字符 U+2011，手打 "-" 拼不出路径
-#        → 用 Get-ChildItem 'E:\' -Directory | ?{ $_.Name -like 'QTP*' } 通配解析，
-#          绝不手敲特殊字符，也绝不依赖 cwd。
+#        → 由脚本自身位置（$PSScriptRoot）上溯一级定位项目根：既不手敲特殊字符，
+#          也不依赖 cwd 或盘符。
+#          （2026-12-08 修正：原写法写死 Get-ChildItem 'E:\'，项目迁到 F: 后直接失效。）
 #
 #   坑2  本会话 PowerShell 工具不回显 stdout（exit 0 但无输出）
 #        → 所有 Python 输出一律落盘到 <root>\.runtime\last_run.log，再用 Read 读。
@@ -32,11 +33,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# ── 坑1：通配解析项目根（避开 U+2011，不依赖 cwd）────────────────────────
-$root = (Get-ChildItem 'E:\' -Directory |
-         Where-Object { $_.Name -like 'QTP*' } |
-         Select-Object -First 1).FullName
-if (-not $root) { Write-Error '找不到 E:\ 下以 QTP 开头的项目目录'; exit 1 }
+# ── 坑1：由脚本位置定位项目根（避开 U+2011，不依赖 cwd 与盘符）──────────
+$root = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path (Join-Path $root '.runtime'))) {
+    Write-Error "项目根不正确：$root（缺 .runtime，请先运行 scripts\setup_runtime.ps1）"
+    exit 1
+}
 
 $py = Join-Path $root '.runtime\python\python.exe'
 if (-not (Test-Path $py)) { Write-Error "未找到内嵌运行时：$py"; exit 1 }

@@ -27,7 +27,7 @@ RISK_LEVELS = [
 
 # 危险性 H 的固定自然断点（1980—2023 年 p99 最大强度场，Jenks 五级）。
 # 仅用于危险性图层分级；暴露度、脆弱度与综合风险仍用分位数分级。
-# 来源：validation/flood_hazard_truthcheck/outputs_v2/危险性栅格/危险性_自然断点_1980-2023.tif
+# 来源：research/pipeline/validate/flood_hazard/outputs_v2/危险性栅格/危险性_自然断点_1980-2023.tif
 HAZARD_JENKS_BREAKS = (0.745333165, 0.842614412, 0.947943658, 1.088554204)
 HAZARD_JENKS_REFERENCE = "1980-01-01/2023-12-31 p99"
 

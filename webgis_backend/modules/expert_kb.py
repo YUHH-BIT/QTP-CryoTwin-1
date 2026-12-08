@@ -72,7 +72,7 @@ METHODS_TEXT = [
         'title': 'LSTM 径流模拟',
         'content': ('系统训练 LSTM 径流模拟模型（lstm_runoff_model.pt），'
                     '以气象序列为输入模拟径流过程，支撑洪水过程模拟与淹没分析。'),
-        'source': 'Training/output/lstm_runoff_model.pt',
+        'source': 'research/pipeline/train/output/lstm_runoff_model.pt',
     },
     {
         'title': '流域尺度约束',
@@ -495,7 +495,7 @@ def _build_sources(cur):
         # era5_index.db 的活动库已于 2026-09-07 删除，仅备份留存；标为历史归档而非缺失。
         ('ERA5 气象索引（历史归档）', os.path.join(DB_DIR, '_backup_20260907', 'era5_index.db'), 'ERA5 再分析栅格索引；已移入备份，后端不读取'),
         ('青藏高原气象索引', os.path.join(DB_DIR, 'TibetanPlateau_index.db'), '青藏高原气象栅格索引'),
-        ('风险评估方法学', os.path.join(BASE_DIR, 'docs', '02_模块技术说明', '01_洪水灾害风险评估技术文档.md'), 'R=H×E×V 方法与分级标准'),
+        ('风险评估方法学', os.path.join(BASE_DIR, 'research', 'docs', '02_模块技术说明', '01_洪水灾害风险评估技术文档.md'), 'R=H×E×V 方法与分级标准'),
         ('LSTM 径流模型', os.path.join(BASE_DIR, 'data', 'raw', 'models', 'lstm_runoff_model.pt'), '径流模拟模型'),
         ('洪水阈值场', os.path.join(BASE_DIR, 'data', 'raw', 'thresholds'), '10p-99p 百分位阈值栅格'),
     ]

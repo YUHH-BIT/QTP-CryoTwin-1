@@ -4,9 +4,7 @@
     "webgis_backend",
     "scripts",
     "tests",
-    "Training",
-    "validation",
-    "standalone_runoff"
+    "research"
   ],
   "exclude": [
     "data",
@@ -14,9 +12,8 @@
     ".workbuddy",
     ".idea",
     "webgis_frontend",
-    "output",
-    "assets",
-    "docs",
+    "research/deliverables",
+    "research/docs",
     "**/node_modules",
     "**/__pycache__"
   ],

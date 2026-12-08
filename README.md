@@ -11,7 +11,7 @@
 | 模拟预测 | `simulate.html` | LSTM 径流模拟（/api/simulate/runoff）、洪水淹没分析（/api/simulate/flood-inundation）、融雪洪水识别（/api/snowmelt/identify），支持导出淹没统计CSV与结果GeoTIFF |
 | 风险评估 | `alert.html` | 栅格像元级洪水风险评估 R = 危险性 × 暴露度 × 脆弱性（/api/alert/risk_assessment），输出 5 级分级 GeoTIFF，支持导出统计CSV / 下载GeoTIFF / 保存图表PNG |
 | 决策支持 | `decision.html` | 冰冻圈灾害大模型（/api/llm/chat，SSE 流式，**检索增强**：回答自动引用系统真实灾害案例/县域数据/方法学并标注 [数据源]）+ **院士专家名录**（/api/expert/profiles）+ **防灾实例 / 工程措施 / 非工程措施**（/api/decision/content），密钥仅存后端 |
-| 三维地形 | `terrain3d.html` | **雅鲁藏布江流域三维地形**（Three.js 引擎）：按流域边界裁剪的立体地形块 + 贴合地形的边界线；Terrarium 公开高程 + 三维卫星影像 / 地形明暗图双贴图，可垂直夸张、切贴图、自动旋转；数据由 `scripts/build_terrain_page.py --basin 雅鲁藏布江 --region-id yarlung --zoom 10 --mesh 700` 生成（4.4MB），渲染完全本地。入口：各页「决策支持」下拉第一项「三维示范区」 |
+| 三维地形 | `terrain3d.html` | **雅鲁藏布江流域三维地形**（Three.js 引擎）：按流域边界裁剪的立体地形块 + 贴合地形的边界线；Terrarium 公开高程 + 三维卫星影像 / 地形明暗图双贴图，可垂直夸张、切贴图、自动旋转；数据由 `research/pipeline/preprocess/build_terrain_page.py --basin 雅鲁藏布江 --region-id yarlung --zoom 10 --mesh 700` 生成（4.4MB），渲染完全本地。入口：各页「决策支持」下拉第一项「三维示范区」 |
 | 系统管理 | `admin.html` | 用户 / 角色 / 权限 CRUD、操作日志与图表统计、系统状态、数据文件管理（阈值/模型/上传数据）、冰冻圈灾害大模型提示词设置，需登录 |
 
 ## 技术栈
@@ -53,7 +53,7 @@ Python 运行时内嵌在项目目录内（`.runtime/`），因此**整块硬盘
 
 ```powershell
 # 1. 体检：一次性确认运行时 / 依赖 / 数据 / 写入权限
-powershell -ExecutionPolicy Bypass -File .\diagnose.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\diagnose.ps1
 
 # 2. 启动（也可直接双击 run.bat）
 powershell -ExecutionPolicy Bypass -File .\run.ps1
@@ -121,20 +121,23 @@ Cryo-floods/
 │   ├── cesium/                # Cesium 1.146 Build（三维示范区自托管引擎，Apache-2.0）
 │   ├── js/                    # main / query / simulate / alert / decision / admin / login / geotiff / scene3d / ui-components
 │   └── css/                   # styles.css / components.css
-├── docs/                      # 项目文档（分层编号，见下）
-│   ├── 01_技术思路/           # 00 总览索引 + 首页 / 灾害库 / 过程模拟 / 风险评估 / 决策支持 / 系统管理 / 三维示范区建设方案
-│   ├── 02_模块技术说明/       # 洪水风险评估 / 专家咨询 / 决策支持内容
-│   ├── 03_评估与汇报/         # 经济数据方案 / 数据缺口对照 / 工作汇报 / 径流优化审查
-│   ├── 04_论文与规划/         # 论文架构设计文档
-│   ├── 05_前端审查/           # 前端交互与视觉优化审查清单
-│   └── 06_运维/               # SSH 配置说明
-├── scripts/                   # 独立维护脚本（非后端运行时依赖，路径均按项目根解析）
-│   ├── preprocess_economy.py      # 经济数据 xlsx → 系统规范 CSV / JSON
-│   ├── preprocess_osm_landuse.py  # OSM landuse → 多波段权重掩膜 GeoTIFF
-│   ├── build_3d_tiles.py          # 三维瓦片生成：DEM 填洞 / quantized-mesh 地形瓦片 / 矢量简化 / 影像缓存
-│   └── benchmark/             # 性能基准脚本
-│       ├── bench_runoff_speed.py  # 径流模拟端到端耗时基线
-│       └── bench_before_after.py  # 新旧实现实测对比
+├── research/                  # 研究与验证资产（非运行时）
+│   ├── README.md              # 目录职责 / 运行约定 / 路径约定
+│   ├── _paths.py              # 项目根定位（project_root / data_dir / frontend_dir）
+│   ├── environment.ipynb      # 环境自检：依赖、关键数据、脚本清点
+│   ├── pipeline/              # 加工链：预处理 → 训练 → 验证
+│   │   ├── preprocess/        #   数据预处理（16）：DEM / 沟道 / 场数据 / 淹没包络 / 影像与三维瓦片 / 经济
+│   │   ├── train/             #   模型生产线（60）：采集 → 预处理 → 特征 → 训练 → 推理 → 输出
+│   │   └── validate/          #   验证
+│   │       ├── system/        #     系统级验收（7）+ shots/
+│   │       └── flood_hazard/  #     洪水危险性检验包：code(9) + data + outputs_v2 + 交接说明
+│   ├── analysis/              # 探索性分析（2）：二维泥石流运动学、单文件 LSTM 径流（不进流水线）
+│   ├── tests/                 # pytest 套件 + 冒烟（7）：路由 / 三维 / TIF / 并发 / 径流引擎
+│   ├── docs/                  # 项目文档（00–07 + tools；两处被运行时真读）
+│   └── deliverables/          # 科研交付物（3）：进展报道、图标预览
+├── scripts/                   # 系统启动与运行时（只留启动链路 + 部署工具）
+│   ├── start.py / build_runtime.py / setup_runtime.ps1 / runpy.ps1   # 启动与环境
+│   └── deploy/                # 桌面快捷方式：生成 / 校验 / 图标诊断
 ├── data/                      # 数据区 82GB（gitignore，仅交付物例外入库）
 │   ├── raw/                    # 原始输入（80GB）
 │   │   ├── TibetanPlateau/    # ERA5 气象强迫：4 变量 × 逐日 GeoTIFF（67GB，占大头）
@@ -153,7 +156,7 @@ Cryo-floods/
 │   ├── processed/             # 中间成果（2.5GB）
 │   │   ├── economy/           # 县域人口/耕地/粮食/牲畜派生 CSV
 │   │   ├── db/ dem/ geo/ GLDAS_snowmelt_max/
-│   │   └── 3d/                # 三维示范区数据区（scripts/build_3d_tiles.py 生成）
+│   │   └── 3d/                # 三维示范区数据区（research/pipeline/preprocess/build_3d_tiles.py 生成）
 │   │       ├── regions.json   #   区域注册表（新增区域只加记录，前后端零改动）
 │   │       ├── dem_filled.tif #   DEM 空洞全域确定性填充产物
 │   │       └── tp_full/       #   全域区域：terrain/（quantized-mesh 瓦片+layer.json）、vectors/（简化矢量）
@@ -162,23 +165,22 @@ Cryo-floods/
 │       ├── uploads/           # 用户上传的经济数据（入库）
 │       └── outputs/           # 运行产物：runoff_results / flood_inundation / risk_results
 │                              #           / masks / pngs / animations（不入库，可再生）
-├── Training/                  # 模型训练与数据预处理脚本
-├── tests/                     # 自动化冒烟测试（python tests/smoke_test.py）
 ├── run.ps1 / run.bat          # 一键启动脚本
 └── requirements.txt           # 项目依赖（与后端一致）
 ```
 
-> `scripts/` 下的脚本用 `__file__` 回退定位项目根，因此可在任意工作目录下直接运行；
-> 若调整脚本所在目录层级，需同步修改其中的根目录回退层数。
+> **路径约定**：`research/` 下的脚本统一用 `research/_paths.py` 的 `project_root()` 定位项目根，
+> 与工作目录、盘符都无关——在任意目录启动都能正确读数据。`scripts/` 下的脚本靠 `__file__` 回退 2 层。
+> 新增脚本别再写 `os.getcwd()` 或硬编码盘符，详见 `research/README.md`。
 
 ## 测试
 
 ```bash
 # 自动化冒烟测试：验证核心 API 与知识库（无需启动服务，使用 Flask test client）
-python tests/smoke_test.py
+python research/tests/smoke_test.py
 
 # pytest 套件（含三维示范区回归测试：瓦片网格契约 / 编解码往返 / 接缝连续性 / 路由安全）
-python -m pytest tests/ -q
+python -m pytest research/tests/ -q
 ```
 
 覆盖：健康检查 / 专家名录 / 决策内容 / 灾害库 / 图层路由 / LLM 状态 / 登录鉴权 / 知识库构建与 RAG 检索。退出码 0 表示全部通过。
@@ -199,7 +201,7 @@ python -m pytest tests/ -q
 
 ## 已知边界与后续规划
 
-- 动画/路径规划/应急资源调度等决策支持功能为“构想/待完善”状态（详见 `docs/04_论文与规划/青藏高原冰冻圈灾害数字孪生系统构建.md`）。
-- 三维示范区（决策支持 → 三维示范区页签）：全域地形 z0–z12 已本地化，影像为高德在线瓦片（需联网；断网时地形/矢量仍可用）。DEM 为 SRT 源（约90m），含空洞回填痕迹，陡峰高程偏低；掩膜外远场为常量填充的平缓地形。三维数据一次性生成命令见 `docs/01_技术思路/07_三维示范区建设方案.md`。
-- 已有自动化冒烟测试（`tests/smoke_test.py`）与 pytest 套件（`tests/test_scene3d.py` 等），尚未接入 CI；风险评估与模拟为同步计算，长时段任务会阻塞请求线程，建议后续引入任务队列与进度轮询。
+- 动画/路径规划/应急资源调度等决策支持功能为“构想/待完善”状态（详见 `research/docs/04_论文与规划/青藏高原冰冻圈灾害数字孪生系统构建.md`）。
+- 三维示范区（决策支持 → 三维示范区页签）：全域地形 z0–z12 已本地化，影像为高德在线瓦片（需联网；断网时地形/矢量仍可用）。DEM 为 SRT 源（约90m），含空洞回填痕迹，陡峰高程偏低；掩膜外远场为常量填充的平缓地形。三维数据一次性生成命令见 `research/docs/01_技术思路/07_三维示范区建设方案.md`。
+- 已有自动化冒烟测试（`research/tests/smoke_test.py`）与 pytest 套件（`research/tests/test_scene3d.py` 等），尚未接入 CI；风险评估与模拟为同步计算，长时段任务会阻塞请求线程，建议后续引入任务队列与进度轮询。
 - 前端库/字体已本地化，离线可用；地图底图瓦片仍走高德在线服务，完全离线需另配本地瓦片服务或预缓存。

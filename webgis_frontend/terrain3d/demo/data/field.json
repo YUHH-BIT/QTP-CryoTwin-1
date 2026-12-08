@@ -31,7 +31,7 @@
  "frontArrivalSrc": "论文正文 0 s/0 km、180 s/15 km、505 s/22 km；按图上弧长占比折算后乘 0.9307，使比例 1.0 时刻正好抵达口岸",
  "calibrationSource": "刘昌军等，水利学报，网络首发 2026-09-18，doi:10.3724/j.slxb.20260653；东林藏布峡谷，集雨面积约 896.1 km²，干流长 35.6 km",
  "wetPct": 7.28,
- "shapeSource": "scripts/build_gyirong_flood_shape_fig7.py（从 PDF 图 7 直接勾取）",
+ "shapeSource": "research/pipeline/preprocess/build_gyirong_flood_shape_fig7.py（从 PDF 图 7 直接勾取）",
  "georef": "北向上（指北针实测为正上方）；比例尺 8.9 m/px 由 DEM 谷底契合度网格搜索确定（优于按论文 22 km 反算的 8.94）；断面3 吉隆口岸锚定东林藏布×吉隆藏布汇口 85.3770,28.2781",
  "extentClip": "在断面 3（口岸）处截断，推演止于口岸",
  "routeNote": "演进路线 = 淹没区测地中轴，见 figure7_route.json"

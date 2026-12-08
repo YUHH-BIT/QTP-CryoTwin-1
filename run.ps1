@@ -4,6 +4,7 @@ param([int]$Port = 0, [switch]$NoBrowser)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+try { $Host.UI.RawUI.WindowTitle = '青藏高原冰冻圈灾害数字孪生系统' } catch { }
 
 $py = Join-Path $PSScriptRoot '.runtime\python\python.exe'
 if (-not (Test-Path $py)) {

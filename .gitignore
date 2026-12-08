@@ -4,6 +4,8 @@
 # ============ Python ============
 __pycache__/
 *.py[cod]
+# Jupyter Notebook 自动生成的检查点目录（不含用户内容）
+.ipynb_checkpoints/
 *.egg-info/
 .venv/
 venv/
@@ -43,16 +45,23 @@ data/
 !data/webgis/content/*.json
 !data/webgis/uploads/
 !data/webgis/uploads/*.xlsx
+# 品牌图标在 data/raw/branding/ 下（favicon 与桌面快捷方式同源）。
+# 注意：`data/` 整体忽略后 git 不会进入该目录，这里的否定规则**不生效**，
+# 这 11 个文件用 `git add -f data/raw/branding/` 强制入库一次即可（入库后不再受 ignore 影响）。
+#!data/raw/branding/
+#!data/raw/branding/**
 # 运行产物（径流 / 淹没 / 风险栅格，可再生，体积 2.7GB）
 data/webgis/outputs/
 
 # ============ 其他运行产物（可再生） ============
 *.tif
-!Training/output/*.png
+!research/pipeline/train/output/*.png
+# research 临时产物（截图 / 日志 / 中间结果，用完即删）
+research/.tmp/
 
 # ============ 超大文档（超 GitHub 100MB 单文件限制，仅本地保留） ============
 # 科研进展报道原图版 127.86 MB，无法入库；精简版(2.15MB)仍随仓库提交。
-output/科研进展报道.docx
+research/deliverables/科研进展报道.docx
 
 # ============ 日志 / 缓存 / 测试 ============
 *.log
@@ -86,7 +95,7 @@ _pending_delete_*/
 
 # ============ 洪水危险性验证目录（用户要求整目录入库） ============
 # 真值 SHP 与 CSV（历史洪水点位数据集，2026-11 从提交 e730108 恢复）
-!validation/flood_hazard_truthcheck/data/
-!validation/flood_hazard_truthcheck/data/**
+!research/pipeline/validate/flood_hazard/data/
+!research/pipeline/validate/flood_hazard/data/**
 # 验证结果栅格：解除全局 *.tif 忽略（含 outputs_v2/hazard 与历史 smoke 产物）
-!validation/flood_hazard_truthcheck/**/*.tif
+!research/pipeline/validate/flood_hazard/**/*.tif

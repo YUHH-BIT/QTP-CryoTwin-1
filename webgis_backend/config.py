@@ -70,7 +70,7 @@ class Config:
     OUTPUTS_DIR = os.path.join(WEBGIS_DATA_DIR, 'outputs')
 
     # ---- 三维示范区数据区（Cesium quantized-mesh 地形 / 简化矢量 / 区域注册表）----
-    # 由 scripts/build_3d_tiles.py 生成；接口契约见 modules/scene3d.py。
+    # 由 research/pipeline/preprocess/build_3d_tiles.py 生成；接口契约见 modules/scene3d.py。
     #   regions.json          全域注册表（区域唯一入口，新增区域只加记录不改代码）
     #   dem_filled.tif        DEM 空洞全域确定性填充产物
     #   <region>/terrain/     地形瓦片 + layer.json
@@ -82,8 +82,8 @@ class Config:
     # 现等价于 OUTPUTS_DIR。仅为兼容存量脚本保留，新代码一律用 OUTPUTS_DIR。
     STATIC_BACKEND_DIR = OUTPUTS_DIR
 
-    # 品牌资源（桌面快捷方式图标 / favicon 同源，见 assets/branding/README.md）
-    BRANDING_DIR = os.path.join(BASE_DIR, 'assets', 'branding')
+    # 品牌资源（桌面快捷方式图标 / favicon 同源，见 data/raw/branding/README.md）
+    BRANDING_DIR = os.path.join(BASE_DIR, 'data', 'raw', 'branding')
     APP_ICON = os.path.join(BRANDING_DIR, 'app-icon.ico')
 
     # 数据库配置

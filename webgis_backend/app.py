@@ -158,7 +158,7 @@ def create_app(config_name=None):
     def decision_page():
         return render_template('decision.html')
 
-    # 三维地形（简易版）：Three.js 单块地形，数据由 scripts/build_terrain_page.py 生成
+    # 三维地形（简易版）：Three.js 单块地形，数据由 research/pipeline/preprocess/build_terrain_page.py 生成
     @app.route('/terrain3d.html')
     def terrain3d_page():
         return render_template('terrain3d.html')
@@ -284,7 +284,7 @@ def create_app(config_name=None):
 
     @app.route('/favicon.ico')
     def favicon():
-        # 品牌图标（assets/branding/app-icon.ico，与桌面快捷方式同源）；
+        # 品牌图标（data/raw/branding/app-icon.ico，与桌面快捷方式同源）；
         # 文件缺失时退化为 204，避免浏览器控制台报错。
         if os.path.isfile(app.config['APP_ICON']):
             return send_from_directory(

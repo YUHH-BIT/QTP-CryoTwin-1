@@ -130,7 +130,7 @@ def auto_batch_pixels(cpu_threads=None):
 class RunoffLSTM(nn.Module):
     """两层 LSTM + FC + ReLU。
 
-    与训练脚本 `Training/input/train.py` 的参数结构完全一致，可直接加载
+    与训练脚本 `research/pipeline/train/training/train.py` 的参数结构完全一致，可直接加载
     `lstm_runoff_model.pt`。差异仅在 forward 额外返回 (h, c)，用于跨日状态传递。
     """
 
@@ -207,7 +207,7 @@ def _read_day_vars(day_files, date, variables, window, rl, cl, exp_shape,
                     f'栅格网格不一致：{os.path.basename(path)} 为 '
                     f'{src.height}×{src.width}，而参考文件为 '
                     f'{exp_shape[0]}×{exp_shape[1]}。'
-                    f'请先执行 Training/input/fix_grid_consistency.py --fix')
+                    f'请先执行 research/pipeline/train/preprocessing/fix_grid_consistency.py --fix')
             band = src.read(1, window=window)
             nod = src.nodata
         v = band[rl, cl].astype(np.float32, copy=False)
@@ -351,7 +351,7 @@ def build_valid_mask(grid, day_files, all_dates, variables, n_samples=4,
                     f'栅格网格不一致：{os.path.basename(path)} 为 '
                     f'{src.height}×{src.width}，而参考文件为 '
                     f'{grid["height"]}×{grid["width"]}。'
-                    f'请先执行 Training/input/fix_grid_consistency.py --fix')
+                    f'请先执行 research/pipeline/train/preprocessing/fix_grid_consistency.py --fix')
         m, _ = _valid_mask_of(path, win)
         union |= m
         n_used += 1

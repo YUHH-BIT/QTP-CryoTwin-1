@@ -20,7 +20,7 @@
   - 瓦片坐标做上界校验，越界直接 404
 
 数据布局（data/processed/3d/，路径常量见 config.py）：
-  regions.json                全域注册表（由 scripts/build_3d_tiles.py terrain 生成/更新）
+  regions.json                全域注册表（由 research/pipeline/preprocess/build_3d_tiles.py terrain 生成/更新）
   dem_filled.tif              DEM 空洞全域确定性填充产物
   <region>/terrain/           地形瓦片 + layer.json
   <region>/vectors/           简化矢量

@@ -855,7 +855,7 @@ function buildSkirt() {
 async function buildFlowField() {
   const [arrBuf, depBuf, shapeBuf] = await Promise.all([
     getBuf('arrival.bin'), getBuf('depth.bin'), getBuf('shape.bin').catch(() => null)]);
-  // shape.bin = 预先烘焙的淹没包络（scripts/build_gyirong_flood_shape.py 生成，
+  // shape.bin = 预先烘焙的淹没包络（research/pipeline/preprocess/build_gyirong_flood_shape.py 生成，
   // 按论文图 7 的形态：源头扇形漫开 + 峡谷细长主流）。缺失时洪水层回退到运行时
   // 由 arrival/depth + 地形现算的老口径，不影响页面可用性。
   fieldBuffers = { arrBuf, depBuf, shapeBuf };

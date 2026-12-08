@@ -941,7 +941,7 @@ export class FloodSystem {
 
     // c) 逐格合成：T 来自 arrival.bin；淹没势优先用预先烘焙的 shape.bin。
     //
-    //    shape.bin（scripts/build_gyirong_flood_shape.py）是按论文图 7 形态生成的
+    //    shape.bin（research/pipeline/preprocess/build_gyirong_flood_shape.py）是按论文图 7 形态生成的
     //    包络：源头谷口一片扇形漫开 → 收束进东林藏布峡谷的细长主流 → 口岸。
     //    横向宽度沿程变化（L(s) 半宽剖面）、沟心恒为满淹没势（连续蓝芯）、
     //    谷底一侧可漫开而贴壁一侧被地形闸门否决。它替代了下面那段运行时
