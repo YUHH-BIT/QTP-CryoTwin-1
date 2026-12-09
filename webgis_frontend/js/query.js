@@ -1,7 +1,160 @@
 // 灾害图层管理器
+// 弹窗结构统一为：标题 → 四框概要 → 事件记录 → 灾害影响区域 → 数据来源。
+// 事件记录逐条来自数据的 details 数组（由预处理按类型抽取），前端只做渲染，
+// 不再按图层维护第二套字段模板。
+const DISASTER_TYPE_NAMES = {
+    // legacy 数据集
+    'rainfall_floods': '降雨型洪水',
+    'avalanche_hazard': '雪崩灾害',
+    'blizzard_hazard': '风吹雪灾害',
+    'glacier_surging': '冰川跃动',
+    // 新编目：洪水（按原始 Excel 细分）
+    'snowmelt_floods': '融雪型洪水',
+    'glacial_lake_floods': '冰湖溃决型洪水',
+    'moraine_lake_floods': '冰碛湖溃决型洪水',
+    'ice_dam_lake_floods': '冰坝湖溃决型洪水',
+    'landslide_dam_floods': '滑坡堰塞湖溃决型洪水',
+    'mixed_floods': '混合型洪水',
+    'glacier_melt_floods': '冰川融水型洪水',
+    // 新编目：雪崩 / 崩塌
+    'slab_avalanche': '板状雪崩',
+    'snow_avalanche': '雪崩',
+    'wet_snow_avalanche': '湿雪雪崩',
+    'ice_snow_avalanche': '冰雪雪崩',
+    'ice_avalanche': '冰崩',
+    'ice_rock_avalanche': '冰岩崩',
+    'rock_avalanche': '岩崩',
+    // 新编目：泥石流 / 滑塌 / 冻土
+    'debris_flow': '泥石流',
+    'glacier_debris_flow': '冰川泥石流',
+    'glacier_collapse': '冰川滑塌',
+    'rts_qtp': '热融滑塌',
+    'rts_qtp_distribution': '热融滑塌分布',
+    // 以下为历史遗留占位名，实际数据集中已不使用
+    'blizzard': '暴雪灾害',
+    'snow_cover': '积雪覆盖灾害',
+    'glacier_failure': '冰川垮塌',
+    'permafrost_melt': '冻土融化',
+    'ground_subsidence': '地面沉降'
+};
+
+// 旧图层的数据集来源（与 query.html 右侧栏 disaster-source-note 文案一致）。
+// 旧 GeoJSON 里 GLOFs/LLOFs/雪崩/风吹雪/跃动/热融滑塌都没有来源字段，
+// 靠这张表兜底，避免弹窗把数据来源显示成「暂无」。
+const LAYER_SOURCES = {
+    'rainfall_floods': '白远远, 李东锋. (2024). 青藏高原及周边山区历史洪水灾害分布数据集（1950-2023）. 国家青藏高原科学数据中心.',
+    'snowmelt_floods': '白远远, 李东锋. (2024). 青藏高原及周边山区历史洪水灾害分布数据集（1950-2023）. 国家青藏高原科学数据中心.',
+    'glacial_lake_floods': '白远远, 李东锋. (2024). 青藏高原及周边山区历史洪水灾害分布数据集（1950-2023）. 国家青藏高原科学数据中心.',
+    'landslide_dam_floods': '白远远, 李东锋. (2024). 青藏高原及周边山区历史洪水灾害分布数据集（1950-2023）. 国家青藏高原科学数据中心.',
+    'avalanche_hazard': '李吉均. (2021). 横断山区雪崩、风吹雪、异常降雪数据集（1982-1984）. 国家青藏高原科学数据中心.',
+    'blizzard_hazard': '李吉均. (2021). 横断山区雪崩、风吹雪、异常降雪数据集（1982-1984）. 国家青藏高原科学数据中心.',
+    'glacier_surging': '郭磊, 李佳. (2023). 1970s以来高亚洲跃动冰川编目. 国家青藏高原科学数据中心.',
+    'rts_qtp': '罗京. (2023). 青藏高原多年冻土区热融滑塌分布数据（2018-2020）. 国家青藏高原科学数据中心.',
+    'rts_qtp_distribution': '罗京. (2023). 青藏高原多年冻土区热融滑塌分布数据（2018-2020）. 国家青藏高原科学数据中心.'
+};
+
+// 面要素的标题要说清它是什么范围，不能只写类型名
+const POLYGON_TITLES = {
+    'avalanche_hazard': '雪崩危害范围',
+    'blizzard_hazard': '风吹雪危害范围',
+    'rts_qtp': '热融滑塌边界',
+    'rts_qtp_distribution': '热融滑塌分布范围',
+    'glacier_surging': '跃动冰川'
+};
+
+// 分布 / 编目类旧数据集：记的是制图范围或冰川清单，不是「带发生时间的灾害事件」。
+// 时间跨度与范围是数据集说明给定的元信息（源要素本身没有事件时间字段），
+// 弹窗据此单独排版，不套事件记录模板。口径由用户口述给定，见 2026-12-09 日志。
+// note 逐图层点名原始数据集与裁剪口径（用户 2026-12-09 选定「乙」），不再用通用句。
+const DATASET_KIND = {
+    'avalanche_hazard': { badge: '分布范围', span: '1982–1984', region: '横断山区', label: '范围属性',
+        note: '由 1982–1984 年横断山区雪崩危害范围数据裁剪而来。' },
+    'blizzard_hazard': { badge: '分布范围', span: '1982–1984', region: '横断山区', label: '范围属性',
+        note: '由 1982–1984 年横断山区风吹雪灾害数据裁剪而来。' },
+    'glacier_surging': { badge: '冰川编目', span: '1970 年以来–2023', region: '青藏高原',
+        label: '编目属性', inventory: true,
+        note: '由 1970 年以来至 2023 年高亚洲跃动冰川编目按青藏高原裁剪而来。' },
+    'rts_qtp_distribution': { badge: '分布范围', span: '2018–2020', region: '青藏高原', label: '范围属性',
+        note: '由 2018–2020 年青藏高原热融滑塌分布数据裁剪而来。' }
+};
+
+// 归一化后的旧要素带 dataset='legacy'。热融滑塌已拆成两个图层：
+// rts_qtp 全是新编目事件点（不在上表 → 走事件模板），
+// rts_qtp_distribution 全是旧分布面（→ 走分布模板）。
+function datasetKindOf(layerId, properties) {
+    const k = DATASET_KIND[layerId];
+    return (k && properties.dataset === 'legacy') ? k : null;
+}
+
+// 标题只用灾害类型名（面要素用「…范围」），不再拼接地点：地点已经固定出现在
+// 四框的「地点」格里，拼进标题会让同类灾害的弹窗标题长短不一、看起来不统一。
+function buildPopupTitle(layerId, typeName, isPolygon) {
+    if (!isPolygon) return typeName;
+    return POLYGON_TITLES[layerId] || `${typeName}范围`;
+}
+
+function siteCountryOf(p) {
+    return p.country || p.Country || p.c || '';
+}
+
+function hasValue(v) {
+    return v !== null && v !== undefined && v !== '' &&
+        !(typeof v === 'number' && Number.isNaN(v));
+}
+
+function escapeHtml(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// 来源串的归一化键：只压缩空白，不改变内容，保证「同一来源只占一个编号」
+function srcKey(s) {
+    return String(s == null ? '' : s).replace(/[ \t]+/g, ' ').trim();
+}
+
+// 旧数据兜底：后端 config.py 的 DETAIL_ROLE_SETS 在前端的镜像，仅用于
+// 没有 role 字段的历史缓存。新数据一律带 role，不走这里。
+function legacyDetailRole(k) {
+    if (['成因', '原因', '触发因素'].indexOf(k) >= 0) return 'cause';
+    if (['灾害影响', '灾情', '影响范围', '发生地', '备注', '损失'].indexOf(k) >= 0) return 'story';
+    return 'fact';
+}
+
+// 经纬度统一保留两位小数（约 1 km），与页面其他数值口径一致
+function fmtCoord(v) {
+    const n = parseFloat(v);
+    return Number.isNaN(n) ? '—' : n.toFixed(2);
+}
+
+// 时间统一成可读形式：去掉 ISO 里的 T 与时刻（2015-07-29T00:00:00 → 2015-07-29），
+// 斜杠换连字符（1956/09/09 → 1956-09-09）。
+// 纯数字是 Excel 日期序列号（如 25759、41730），对读者没有意义，返回 null 不展示。
+function formatTimeValue(v) {
+    if (!hasValue(v)) return null;
+    let s = String(v).trim();
+    s = s.split('T')[0].split(' ')[0].replace(/\//g, '-');
+    s = s.replace(/\.0+$/, '');
+    if (/^\d+$/.test(s) && s.length !== 4) return null;
+    // 全零日期（0000-00-00）是占位值，按缺失处理
+    if (/^0{4}-0{2}-0{2}$/.test(s)) return null;
+    return s || null;
+}
+
+// 统一时间区间显示：year_start–year_end，跨度为 0 时只显示一年
+function formatYearRange(a, b) {
+    if (!hasValue(a)) return null;
+    if (!hasValue(b) || a === b) return String(a);
+    return `${a}–${b}`;
+}
+
 class DisasterLayerManager {
     constructor() {
         this.layers = {};
+        // 事件列表的展开状态：跨弹窗保留，搜索定位后重开不会被重置
+        this.eventsExpanded = false;
         this.init();
     }
 
@@ -108,21 +261,39 @@ class DisasterLayerManager {
 
     getLayerStyle(layerId) {
         const colors = {
-            'snowmelt_floods': [255, 242, 0],     // 亮黄 - 可预测性较高
-            'rainfall_floods': [255, 140, 0],     // 橙色 - 常见但危害大
-            'glacial_lake_floods': [230, 0, 0],   // 亮红 - 突发性强
-            'landslide_dam_floods': [128, 0, 0],   // 暗红 - 复合灾害，最难预测
-            'glacier_surging': [0, 191, 255],     // 深海蓝 - 冰川跃动，科研配色
-            'rts_qtp': [80, 40, 10],              // 深黑棕色 - 热融滑塌，灾害配色
-            'avalanche_hazard': [65, 145, 207],   // 深蓝色 - 雪崩灾害（颜色更深）
-            'blizzard_hazard': [120, 160, 190]     // 深蓝灰色 - 风吹雪灾害
+            // 洪水类：红色系，按突发性由黄→暗红递进
+            'snowmelt_floods': [255, 242, 0],       // 亮黄 - 融雪型
+            'glacier_melt_floods': [255, 200, 40],  // 金黄 - 冰川融水型
+            'mixed_floods': [255, 120, 40],         // 橙红 - 混合型洪水
+            'rainfall_floods': [255, 140, 0],       // 橙色 - 降雨型洪水（legacy）
+            'glacial_lake_floods': [230, 0, 0],     // 亮红 - 冰湖溃决
+            'moraine_lake_floods': [205, 30, 40],   // 红 - 冰碛湖溃决
+            'ice_dam_lake_floods': [190, 50, 70],   // 暗红 - 冰坝湖溃决
+            'landslide_dam_floods': [128, 0, 0],    // 暗红 - 滑坡堰塞湖溃决
+            // 雪崩 / 崩塌类：蓝色系
+            'avalanche_hazard': [65, 145, 207],     // 深蓝 - 雪崩危害范围（legacy 面）
+            'snow_avalanche': [70, 150, 210],       // 蓝 - 雪崩
+            'slab_avalanche': [50, 125, 190],       // 深蓝 - 板状雪崩
+            'wet_snow_avalanche': [90, 170, 220],   // 浅蓝 - 湿雪雪崩
+            'ice_snow_avalanche': [110, 185, 230],  // 淡蓝 - 冰雪雪崩
+            'ice_avalanche': [40, 110, 180],        // 深蓝 - 冰崩
+            'ice_rock_avalanche': [95, 130, 175],   // 蓝灰 - 冰岩崩
+            'rock_avalanche': [130, 145, 165],      // 灰蓝 - 岩崩
+            'blizzard_hazard': [120, 160, 190],     // 深蓝灰 - 风吹雪灾害
+            // 泥石流 / 冰川 / 冻土
+            'glacier_debris_flow': [110, 70, 40],   // 土褐 - 冰川泥石流
+            'debris_flow': [145, 95, 55],           // 浅土褐 - 泥石流
+            'glacier_surging': [0, 191, 255],       // 深海蓝 - 冰川跃动
+            'glacier_collapse': [0, 122, 168],      // 青蓝 - 冰川滑塌
+            'rts_qtp': [80, 40, 10],                // 深黑棕色 - 热融滑塌事件点
+            'rts_qtp_distribution': [150, 100, 60]  // 浅土褐 - 热融滑塌分布范围面
         };
 
         const color = colors[layerId] || [128, 128, 128];
-        
+
         // 创建填充样式
         let fillStyle;
-        
+
         if (layerId === 'avalanche_hazard') {
             // 雪崩灾害 - 斜线填充
             fillStyle = this.createDiagonalLinePattern(color);
@@ -135,24 +306,48 @@ class DisasterLayerManager {
                 color: `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.3)`
             });
         }
-        
-        return new ol.style.Style({
-            image: new ol.style.Circle({
-                radius: 6,
-                fill: new ol.style.Fill({
-                    color: `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.8)`
-                }),
-                stroke: new ol.style.Stroke({
-                    color: 'rgb(255, 255, 255)', // 白色轮廓
-                    width: 2
-                }),
-            }),
-            stroke: new ol.style.Stroke({
-                color: `rgb(${color[0]}, ${color[1]}, ${color[2]})`,
-                width: 2
-            }),
-            fill: fillStyle
+
+        const strokeStyle = new ol.style.Stroke({
+            color: `rgb(${color[0]}, ${color[1]}, ${color[2]})`,
+            width: 2
         });
+        const pointFill = new ol.style.Fill({
+            color: `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.8)`
+        });
+        const pointStroke = new ol.style.Stroke({
+            color: 'rgb(255, 255, 255)',
+            width: 2
+        });
+
+        // 半径按事件次数分级，同一半径只建一次 Style
+        const cache = {};
+        const byRadius = (radius) => {
+            if (!cache[radius]) {
+                cache[radius] = new ol.style.Style({
+                    image: new ol.style.Circle({
+                        radius: radius,
+                        fill: pointFill,
+                        stroke: pointStroke
+                    }),
+                    stroke: strokeStyle,
+                    fill: fillStyle
+                });
+            }
+            return cache[radius];
+        };
+
+        // 点位要素按 event_count 分档：1–2 次小、3–9 次中、10 次以上大；
+        // granularity='area' 的点（河段/区级占位，如 Kumarik River 那个挂 61 次
+        // 事件但只有两位小数的点）统一画小，不参与放大，否则图上最大的点会
+        // 是一条河而不是一个灾害点。旧图层要素没有 event_count，按 6 绘制。
+        return (feature) => {
+            const n = feature.get('event_count');
+            if (!n) return byRadius(6);
+            if (feature.get('granularity') === 'area') return byRadius(4);
+            if (n >= 10) return byRadius(11);
+            if (n >= 3) return byRadius(8);
+            return byRadius(5);
+        };
     }
 
     createDiagonalLinePattern(color) {
@@ -243,126 +438,52 @@ class DisasterLayerManager {
         // 获取灾害特征信息
         const properties = feature.getProperties();
         const geometry = feature.getGeometry();
-        const coordinates = geometry.getCoordinates();
-        const [lng, lat] = ol.proj.toLonLat(coordinates);
+        // 面要素的 getCoordinates() 返回嵌套数组，直接喂给 toLonLat 会得到 NaN，
+        // 所以点取自身坐标、面取内部点、其余取范围中心。
+        let center;
+        if (geometry.getType() === 'Point') {
+            center = geometry.getCoordinates();
+        } else if (typeof geometry.getInteriorPoint === 'function') {
+            center = geometry.getInteriorPoint().getCoordinates();
+        } else {
+            const ext = geometry.getExtent();
+            center = [(ext[0] + ext[2]) / 2, (ext[1] + ext[3]) / 2];
+        }
+        const [lng, lat] = ol.proj.toLonLat(center);
 
-        // 构建弹窗内容
+        const layerId = feature.get('layerId') || '未知类型';
+        const typeName = feature.get('type_name') || DISASTER_TYPE_NAMES[layerId] || layerId;
+        const isPolygon = geometry.getType() !== 'Point';
+        const title = buildPopupTitle(layerId, typeName, isPolygon);
+        const kind = datasetKindOf(layerId, properties);
+
+        // events 是弹窗唯一的数据来源：事件次数、年份跨度都从这里算，
+        // 不再和 properties.event_count 各算一套——否则会出现「顶部 1 次、下面没有事件」。
+        const siteEvents = Array.isArray(feature.get('events')) ? feature.get('events') : [];
+        const srcReg = this.collectSources(properties, siteEvents, layerId);
+
+        // 两套模板：事件数据 → 指标条 + 事件记录；分布/编目数据 → 性质条 + 范围属性。
+        // 后者没有逐次事件的发生时间与灾情，硬套事件模板只会得到一排「暂无」。
+        // 数据来源是滚动内容区的最后一块；灾害影响区域是操作控件，另放底部固定工具条。
         let content = '<div class="disaster-popup">';
         content += '<div class="popup-header">';
-        content += '<h3>灾害事件详情</h3>';
+        content += `<h3>${escapeHtml(title)}</h3>`;
         content += '<button class="close-popup" title="关闭">&times;</button>';
         content += '</div>';
-        
-        // 显示灾害类型
-        const layerId = feature.get('layerId') || '未知类型';
-        const disasterNames = {
-            'rainfall_floods': '降雨型洪水',
-            'snowmelt_floods': '融雪型洪水', 
-            'glacial_lake_floods': '冰湖溃决型洪水',
-            'landslide_dam_floods': '滑坡堰塞湖溃决型洪水',
-            'snow_avalanche': '雪崩灾害',
-            'blizzard': '暴雪灾害',
-            'avalanche_hazard': '雪崩灾害',
-            'blizzard_hazard': '风吹雪灾害',
-            'snow_cover': '积雪覆盖灾害',
-            'glacier_collapse': '冰川崩塌',
-            'ice_avalanche': '冰崩灾害',
-            'glacier_failure': '冰川垮塌',
-            'glacier_surging': '冰川跃动',
-            'rts_qtp': '热融滑塌',
-            'permafrost_melt': '冻土融化',
-            'ground_subsidence': '地面沉降',
-            'thermal_melting': '热融灾害',
-            'frost_heave': '冻胀灾害'
-        };
-        
-        content += `<p><strong>灾害类型:</strong> ${disasterNames[layerId] || layerId}</p>`;
-        
-        // 显示其他属性信息 - 中文标签（根据实际数据字段更新）
-        const chineseLabels = {
-            'FID_': '编号',
-            'Country': '国家',
-            'Longitude': '经度',
-            'Latitude': '纬度',
-            'long': '经度',
-            'lat': '纬度',            
-            'Began_time': '开始时间',
-            'Began': '开始时间',
-            'F5': '发生地区',
-            'F11': '影响地区',
-            'F17': '事件来源',            
-            'Elevation': '海拔',
-            'Time': '发生时间',
-            'Ended': '结束时间',
-            'Ended_time': '结束时间',
-            'Maincause': '主要成因',
-            'MainCause': '主要成因',
-            'Blocking_days': '阻塞持续时间',
-            'Blocking_d': '阻塞持续时间',           
-            'Dealth': '死亡人数',
-            'Losses': '造成损失',
-            'Lake_type': '溃决冰湖类型',
-            'Dam_volume': '大坝溃决流量',
-            'Displaced': '受影响人数',
-            'Lake_name': '溃决冰湖名称',
-            'Blocked_river': '被阻塞水系',
-            'Affected_a': '影响面积',
-            'Crops affected (hm 2 )': '受影响农作物面积',
-            'River_Basin': '所属流域',
-            'Landslide': '滑坡名称',
-            'Rainfall_m': '最大降水量（获取自ERA5-LAND）',
-            'Damaged houses': '受影响房屋数量（间）',
-            'Volume': '流量',
-            'Reference': '事件来源',
-            'Regions': '区域',
-            'Damaged bridges': '受影响桥梁数量（座）',
-            'Affected transport facilities(m)': '受影响交通里程（米）',
-            'Injured': '受伤人数',
-            'Economic losses (10,000)': '经济损失（万）',
-            'Injured Livestock (head)': '受影响牲畜数量（头）',
-            // 冰川跃动属性中文标签
-            'glacier_surging': '灾害类型',
-            'fid_1': '灾害事件编号',
-            'Glac_ID': '冰川编号',
-            'Area': '冰川面积',
-            'Zmin': '冰川最低海拔',
-            'Zmax': '冰川最高海拔',
-            'Zmed': '冰川中位海拔',
-            'Slope': '冰川平均表面坡度',
-            'Aspect': '冰川平均坡向/朝向',
-            'MaxL': '冰川主流线最大长度',
-            'surge_20': '20世纪跃动特征分类',
-            'surge_70s': '20世纪70年代跃动特征',
-            'Delta_T': '冰川末端推进变化类型',
-            'Medial_M': '中央碛形态变化类型',
-            'Surge_clas': '跃动分类验证状态',
-            'Himap_regi': '地理区域',
-            'Shape_Leng': '冰川轮廓长度',
-            'Shape_Area': '冰川轮廓面积',
-            'HiMAP_region': '地理区域',
-            'Surge_class': '跃动分类验证状态',
-            // 热融滑塌属性
-            'ID': '热融滑塌编号',
-            'area': '面积',
-            'perimeter': '周长',
-            'Type': '类型'
-        };
-        
-        for (const [key, value] of Object.entries(properties)) {
-            if (key !== 'geometry' && key !== 'layerId' && key !== 'OBJECTID_1' && key !== 'OBJECTID' && key !== 'ID' && key !== 'F13' && value) {
-                const label = chineseLabels[key] || key;
-                content += `<p><strong>${label}:</strong> ${value}</p>`;
-            }
-        }
-        
-        // 只有在坐标有效的情况下才显示坐标信息
-        if (!isNaN(lng) && !isNaN(lat) && isFinite(lng) && isFinite(lat)) {
-            content += `<p><strong>坐标:</strong> ${lng.toFixed(4)}, ${lat.toFixed(4)}</p>`;
-        }
-        
-        // 添加灾害影响区域控制
+
+        content += kind ? this.renderDatasetIntro(kind)
+                        : this.renderSummary(properties, lng, lat, siteEvents);
+        content += kind ? this.renderDatasetSection(siteEvents, kind)
+                        : this.renderEventSection(siteEvents, srcReg);
+
+        // 数据来源（滚动内容区最后一块，带序号，完整不截断）
+        content += this.renderSourceSection(srcReg);
+        content += '</div>'; // /.disaster-popup
+
+        // 灾害影响区域：纯操作控件，不是信息分区。放在滚动内容区之外做成底部工具条，
+        // 标签与 4 个距离按钮 + 清除同一行；不再占独立标题行、两行按钮和大块留白。
         content += '<div class="disaster-buffer-controls">';
-        content += '<h4>灾害影响区域</h4>';
+        content += '<span class="buf-label">灾害影响区域</span>';
         content += '<div class="buffer-buttons">';
         content += '<button class="buffer-btn" data-radius="5">5公里</button>';
         content += '<button class="buffer-btn" data-radius="10">10公里</button>';
@@ -371,16 +492,270 @@ class DisasterLayerManager {
         content += '<button class="buffer-btn-clear">清除</button>';
         content += '</div>';
         content += '</div>';
-        content += '</div>';
 
         // 显示弹窗
-        this.showPopup(coordinates, content);
+        this.showPopup(center, content);
         
         // 存储当前要素以便在缓冲区操作中使用
+        // 缓冲按钮的点击绑定统一在 showPopup() → bindBufferControlEvents() 里完成
         this.currentFeature = feature;
-        
-        // 添加影响区域按钮事件监听
-        this.addBufferControlsEventListeners(feature, coordinates);
+    }
+
+    // 分布 / 编目数据的概要条：不套「事件 / 跨度 / 地点 / 坐标」四框，
+    // 徽章与年代范围之外，用一句按图层点名原始数据集和裁剪口径的说明。
+    renderDatasetIntro(kind) {
+        const inventory = !!kind.inventory;
+        return '<div class="popup-dataset">' +
+            `<span class="pd-kind${inventory ? ' is-inventory' : ''}">${escapeHtml(kind.badge)}</span>` +
+            `<span class="pd-meta">${escapeHtml(kind.span)} · ${escapeHtml(kind.region)}</span>` +
+            `<p class="pd-note">${escapeHtml(kind.note)}</p>` +
+            '</div>';
+    }
+
+    // 分布 / 编目要素的属性：归一化时把面积/周长/冰川参数放在一条 event 的
+    // details 里，这里按 role 摊平（叙述独占一行，短属性 >3 项走网格）。
+    // 不叫「事件记录」——这些属性属于范围/编目本身，不是一次灾害事件。
+    renderDatasetSection(events, kind) {
+        const facts = [];
+        const narrative = [];
+        (Array.isArray(events) ? events : []).forEach(e => {
+            (Array.isArray(e.details) ? e.details : []).forEach(row => {
+                if (!row || !hasValue(row.v)) return;
+                const k = String(row.k || '');
+                const v = String(row.v);
+                const role = row.role || legacyDetailRole(k);
+                if (role === 'story') narrative.push(v);
+                else facts.push({ k: k, v: v });
+            });
+        });
+
+        let html = '<section class="popup-section section-dataset">';
+        html += `<h4>${escapeHtml(kind.label)}</h4>`;
+        for (const t of narrative) html += `<div class="ev-extra">${escapeHtml(t)}</div>`;
+        if (facts.length > 3) {
+            html += '<div class="ev-extra ev-facts ev-facts-grid">';
+            for (const f of facts) {
+                html += '<div class="ev-fact">' +
+                        (f.k ? `<span class="efk">${escapeHtml(f.k)}</span>` : '') +
+                        `<span class="efv">${escapeHtml(f.v)}</span></div>`;
+            }
+            html += '</div>';
+        } else if (facts.length) {
+            html += '<div class="ev-extra ev-facts">' +
+                    escapeHtml(facts.map(f => f.k ? `${f.k} ${f.v}` : f.v).join(' · ')) +
+                    '</div>';
+        } else {
+            html += '<p class="ev-extra">该要素无附加属性</p>';
+        }
+        html += '</section>';
+        return html;
+    }
+
+    // 概要区：固定四格（事件 / 跨度 / 地点 / 坐标）。
+    // 面积等面要素属性归到事件记录区展示，不进这里，避免与跨度/地点/坐标同级。
+    // 事件次数与年份跨度一律从 events 推导，不再读 properties 里的统计字段，
+    // 这样「顶部写几次」和「下面列几条」永远一致。
+    renderSummary(properties, lng, lat, events) {
+        const placeName = properties.location_name || properties.F5 || properties.Regions || '';
+        const admin = properties.admin_unit || '';
+        const country = siteCountryOf(properties);
+        const place = [placeName, admin, country].filter(Boolean).join(' · ') || '暂无';
+
+        const px = hasValue(properties.lon) ? properties.lon
+            : hasValue(properties.Longitude) ? properties.Longitude
+            : hasValue(properties.long) ? properties.long : lng;
+        const py = hasValue(properties.lat) ? properties.lat
+            : hasValue(properties.Latitude) ? properties.Latitude : lat;
+        const coord = (fmtCoord(px) === '—' || fmtCoord(py) === '—')
+            ? '暂无' : `${fmtCoord(px)}, ${fmtCoord(py)}`;
+
+        const n = Array.isArray(events) ? events.length : 0;
+        const years = (Array.isArray(events) ? events : [])
+            .map(e => (e && e.y)).filter(v => hasValue(v)).map(Number);
+        const y0 = years.length ? Math.min.apply(null, years) : properties.first_year;
+        const y1 = years.length ? Math.max.apply(null, years) : properties.last_year;
+
+        // 排列顺序即视觉顺序：事件 / 跨度 / 坐标 放第一行（都是短值，能并排），
+        // 地点在最右、常是「行政单位 · 国家」长串，自然换到第二行，不再把坐标挤下去。
+        const tiles = [
+            ['事件', n > 0 ? `${n} 次` : '暂无'],
+            ['跨度', formatYearRange(y0, y1) || '暂无'],
+            ['坐标', coord],
+            ['地点', place]
+        ];
+
+        let html = '<div class="popup-summary"><div class="ps-tiles">';
+        for (const [k, v] of tiles) {
+            const empty = String(v) === '暂无';
+            html += '<div class="ps-tile">' +
+                    `<span class="pt-key">${escapeHtml(k)}</span>` +
+                    `<span class="pt-val${empty ? ' is-empty' : ''}">${escapeHtml(v)}</span>` +
+                    '</div>';
+        }
+        html += '</div></div>';
+        return html;
+    }
+
+    // 事件记录区：默认整体折叠，只留标题 + 箭头；点标题展开全部事件。
+    // 每个点位独立重置为折叠，不沿用上一个点位的展开状态——用户要的是
+    // 打开弹窗先看到概要，事件详情「需要时才看」。折叠不等于删除，条目全在 DOM 里。
+    renderEventSection(events, srcReg) {
+        const hasEvents = events.length > 0;
+
+        let html = '<section class="popup-section section-events">';
+        if (!hasEvents) {
+            // 0 次事件：静态标题 + 空态，不给可点热区，避免「0 次还能点开空内容」。
+            html += '<h4 class="events-head"><span class="evh-title">事件记录</span></h4>';
+        } else {
+            // 唯一状态源 = aria-expanded；箭头旋转、折叠间距、正文显隐全由 CSS 属性选择器派生。
+            html += '<h4 class="events-head sec-head is-toggleable" role="button" tabindex="0"' +
+                    ' aria-expanded="false" aria-controls="pop-ev-body" id="pop-ev-head">';
+            html += '<span class="sec-title evh-title">事件记录</span>';
+            html += '<span class="sec-toggle ev-toggle" aria-hidden="true"></span>';
+            html += `<span class="sec-count">${events.length} 次</span>`;
+            html += '</h4>';
+        }
+
+        if (!hasEvents) {
+            html += '<p class="ev-empty">暂无事件记录</p>';
+        } else {
+            // 全部事件放同一个 .ev-list：原来拆成「前 3 条」+「.ev-rest 其余」两个兄弟容器，
+            // 而 gap 只在容器内部生效、两个容器之间没有间距，导致第 3 条与第 4 条之间少一档。
+            // 折叠/展开已由 .ev-body 整块控制，拆分不再有意义，合并后行距完全一致。
+            html += '<div class="ev-body" id="pop-ev-body" role="region" aria-labelledby="pop-ev-head">';
+            html += '<div class="ev-list">' +
+                    events.map(e => this.renderEventItem(e, srcReg)).join('') + '</div>';
+            html += '</div>';
+        }
+        html += '</section>';
+        return html;
+    }
+
+    // 单条事件的展示逻辑：角色在预处理阶段已判定并固化，这里只按角色分三档：
+    //   cause 成因        → 第一行，跟在时间和来源编号之间（成因都很短）；
+    //   story 灾情/影响叙述 → 独占一行（通常较长）；
+    //   fact  面积/海拔等   → 合并成一行，用 · 串起，不逐个字段开行。
+    // 前端不判断字段名、不猜长度——新增数据类型只要把字段登记进后端角色表即可。
+    // 旧数据（无 role）用同一张表的兜底映射，保证升级前后展示一致。
+    renderEventItem(e, srcReg) {
+        const when = formatTimeValue(e.d) || formatYearRange(e.y, e.ye) || null;
+        const details = Array.isArray(e.details) ? e.details : [];
+
+        let cause = null;
+        const narrative = [];
+        const facts = [];
+        for (const row of details) {
+            if (!row || !hasValue(row.v)) continue;
+            const k = String(row.k || '');
+            const v = String(row.v);
+            const role = row.role || legacyDetailRole(k);
+            if (role === 'cause') {
+                cause = v;
+            } else if (role === 'story') {
+                narrative.push(v);
+            } else {
+                // 保留 k/v 结构：≤3 项仍串成一行，>3 项改网格逐项对齐（见下方渲染）。
+                facts.push({ k: k, v: v });
+            }
+        }
+
+        // 同一条事件的多个来源共用一个编号：取第一条即可
+        const srcList = Array.isArray(e.srcs) ? e.srcs : (e.src ? [e.src] : []);
+        const firstSrc = srcList.length ? srcList[0] : null;
+        const srcNo = firstSrc && srcReg && srcReg.index ? srcReg.index.get(srcKey(firstSrc)) : null;
+
+        let html = '<div class="ev-item">';
+        const hasMetaLine = !!(when || cause || srcNo);
+        if (hasMetaLine) {
+            html += '<div class="ev-line">';
+            if (when) html += `<span class="ev-time">${escapeHtml(when)}</span>`;
+            if (cause) html += `<span class="ev-cause">${escapeHtml(cause)}</span>`;
+            if (srcNo) html += `<span class="ev-src-idx">来源 ${srcNo}</span>`;
+            html += '</div>';
+        }
+
+        // 正文块（危害叙述 + 事实属性）整体包一层，虚线挂在这一层上、且只在有元信息行时出现。
+        // 原来的虚线挂在「事实属性行」，而那一行只有 2/18 个图层存在（滑坡堰塞湖、混合洪水），
+        // 其余图层没有该元素 → 虚线「有的有有的没有」。现在与是否带属性无关，
+        // 凡有正文的卡片恰好一条。
+        const hasBody = narrative.length > 0 || facts.length > 0;
+        if (hasBody) {
+            html += `<div class="ev-content${hasMetaLine ? ' has-meta' : ''}">`;
+            for (const text of narrative) html += `<div class="ev-extra">${escapeHtml(text)}</div>`;
+            if (facts.length) {
+                // 实测：93% 的事件 ≤1 项事实，跃动冰川却有 593 条带 9–11 项。
+                // 前者串成一行最紧凑；后者若也串成一行会挤成 3 行小字难扫读，
+                // 故 >3 项改双列网格，让每对「键 值」独立成格、左对齐。
+                if (facts.length > 3) {
+                    html += '<div class="ev-extra ev-facts ev-facts-grid">';
+                    for (const f of facts) {
+                        html += `<div class="ev-fact">` +
+                                (f.k ? `<span class="efk">${escapeHtml(f.k)}</span>` : '') +
+                                `<span class="efv">${escapeHtml(f.v)}</span></div>`;
+                    }
+                    html += '</div>';
+                } else {
+                    html += `<div class="ev-extra ev-facts">` +
+                            escapeHtml(facts.map(f => f.k ? `${f.k} ${f.v}` : f.v).join(' · ')) +
+                            '</div>';
+                }
+            }
+            html += '</div>';
+        }
+        if (!when && !cause && !narrative.length && !facts.length) {
+            html += '<div class="ev-extra">暂无</div>';
+        }
+        html += '</div>';
+        return html;
+    }
+
+    // 收集来源并建索引：同一串只占一个号，事件通过编号引用，保证「一个事件对应一个来源」。
+    // 事件级 srcs 是预处理归好的权威来源；点位级 source_text/Reference/F17 是 legacy
+    // 原始字段，而 srcs 正是由 Reference 切分而来——两者同源。并列收集会把同一篇文献
+    // 算成两条（切分时末尾句点被剥掉，归一化只看空格，去重侥幸失效），故点位级字段
+    // 仅在事件级一条来源都没收集到时兜底。
+    collectSources(properties, events, layerId) {
+        const list = [];
+        const index = new Map();
+        const add = (s) => {
+            const t = srcKey(s);
+            if (!t || index.has(t)) return;
+            list.push(t);
+            index.set(t, list.length);
+        };
+        if (Array.isArray(events)) events.forEach(e => {
+            if (Array.isArray(e.srcs)) e.srcs.forEach(add);
+            else if (e.src) add(e.src);
+        });
+        if (!list.length) {
+            add(properties.source_text);
+            add(properties.Reference);
+            add(properties.F17);
+        }
+        if (!list.length) add(LAYER_SOURCES[layerId]);
+        return { list: list, index: index };
+    }
+
+    renderSourceSection(srcReg) {
+        const list = (srcReg && srcReg.list && srcReg.list.length) ? srcReg.list : ['暂无'];
+        // 计数取真实来源数：list 在无来源时被兜底成 ['暂无']，不能用它冒充「1 条」。
+        const n = (srcReg && srcReg.list) ? srcReg.list.length : 0;
+        // 一律默认折叠（含单条来源），每个点位独立重置，不跨弹窗保留展开状态。
+        // 来源全文是「需要时才看」的溯源信息，不该一开弹窗就占掉大半个弹窗。
+
+        let html = '<section class="popup-section section-sources">';
+        html += '<h4 class="sources-head sec-head is-toggleable" role="button" tabindex="0"' +
+                ' aria-expanded="false" aria-controls="pop-src-list" id="pop-src-head">';
+        html += '<span class="sec-title src-h-title">数据来源</span>';
+        html += '<span class="sec-toggle src-toggle" aria-hidden="true"></span>';
+        html += `<span class="sec-count">${n} 条</span>`;
+        html += '</h4>';
+        html += '<div class="src-list" id="pop-src-list" role="region" aria-labelledby="pop-src-head">';
+        list.forEach((s, i) => {
+            html += `<p><span class="src-idx">${i + 1}</span>${escapeHtml(s)}</p>`;
+        });
+        html += '</div></section>';
+        return html;
     }
 
     showPopup(coordinates, content) {
@@ -435,8 +810,20 @@ class DisasterLayerManager {
     bindBufferControlEvents(popupElement, coordinates) {
         console.log('Setting up buffer control events');
         
+        // 数据来源标题行：点标题展开/收起来源全文；默认折叠，每个点位独立重置，不跨弹窗保留展开状态。
+        // 事件记录 / 数据来源共用同一委托，唯一状态源是 aria-expanded；箭头旋转、折叠间距、
+        // 正文显隐全由 CSS 属性选择器派生，JS 不再写 display / .expanded / title。
+        const setExpanded = (head, on) => {
+            head.setAttribute('aria-expanded', String(on));
+        };
+
         // 为弹窗元素添加事件监听器
         popupElement.addEventListener('click', (e) => {
+            const head = e.target.closest && e.target.closest('.sec-head.is-toggleable');
+            if (head) {
+                setExpanded(head, head.getAttribute('aria-expanded') !== 'true');
+                return;
+            }
             if (e.target.classList.contains('buffer-btn')) {
                 console.log('Buffer button clicked:', e.target);
                 const radius = parseInt(e.target.getAttribute('data-radius'));
@@ -527,6 +914,16 @@ class DisasterLayerManager {
                 console.log('Clear button clicked');
                 this.clearDisasterBuffers();
             }
+        });
+
+        // 键盘可达：role="button" 的标题行支持 Enter / 空格，忽略长按重复触发。
+        popupElement.addEventListener('keydown', (e) => {
+            const head = e.target.closest && e.target.closest('.sec-head.is-toggleable');
+            if (!head) return;
+            if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+            e.preventDefault();
+            if (e.repeat) return;
+            setExpanded(head, head.getAttribute('aria-expanded') !== 'true');
         });
     }
 
@@ -979,10 +1376,18 @@ class DisasterSidebarManager {
     syncLayerStates() {
         // 同步现有图层勾选状态到侧边栏 - 支持所有灾害类型
         const layerTypes = [
-            'rainfall-floods', 'snowmelt-floods', 'glacial-lake-floods', 'landslide-dam-floods',
-            'snow-avalanche', 'blizzard', 'snow-cover',
-            'glacier-collapse', 'ice-avalanche', 'glacier-failure', 'glacier-surging',
-            'permafrost-melt', 'ground-subsidence', 'thermal-melting', 'frost-heave', 'rts-qtp'
+            // 洪水
+            'rainfall-floods', 'snowmelt-floods', 'glacier-melt-floods', 'mixed-floods',
+            'glacial-lake-floods', 'moraine-lake-floods', 'ice-dam-lake-floods',
+            'landslide-dam-floods',
+            // 雪崩 / 崩塌
+            'avalanche-hazard', 'blizzard-hazard', 'slab-avalanche', 'snow-avalanche',
+            'wet-snow-avalanche', 'ice-snow-avalanche', 'ice-avalanche',
+            'ice-rock-avalanche', 'rock-avalanche',
+            // 泥石流 / 冰川 / 冻土
+            'glacier-debris-flow', 'debris-flow', 'glacier-collapse', 'glacier-surging',
+            'rts-qtp', 'rts-qtp-distribution', 'blizzard', 'snow-cover', 'glacier-failure',
+            'permafrost-melt', 'ground-subsidence'
         ];
         
         layerTypes.forEach(layerType => {

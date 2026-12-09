@@ -39,6 +39,13 @@
   --panel-width: 360px;
   --map-height: calc(100vh - var(--nav-height));
 
+  /* 灾害弹窗折叠分区：统一间距与命中热区（2026-12-09 popup48） */
+  --pop-pad-x: 14px;
+  --pop-gap-s: 6px;
+  --pop-gap-m: 8px;
+  --pop-gap-l: 12px;
+  --sec-hit: 28px;
+
   /* 签名渐变 */
   --grad-logo: linear-gradient(120deg, #7dd3fc 0%, #3b82f6 55%, #2563eb 100%);
   --grad-topbar: linear-gradient(180deg, #16243d 0%, #0f1a2e 100%);
@@ -2966,29 +2973,550 @@ position: absolute;
 }
 
 /* ==== 灾害弹窗样式 ==== */
+/* ===== 灾害事件详情弹窗（2026-12-08 重构：分区布局 + 限高滚动） =====
+   结构：header → summary（指标卡）→ 事件记录 → 字段分区 → 缓冲区操作
+   全部选择器加 .disaster-popup 前缀，避免与文件中已有的 .popup-header /
+   .disaster-popup p 等旧规则互相覆盖。 */
 .disaster-popup-container {
   background-color: var(--card-bg);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  padding: 15px;
-  max-width: 300px;
-  transition: all 0.3s;
+  border-radius: 10px;
+  /* 与右侧栏同一档线色：内容整体用 1px 框框住（原为 0.18 透明度，几乎看不见） */
+  border: 1px solid var(--rhs-line-2, var(--border-color));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  padding: 0;
+  width: 320px;
+  max-width: min(320px, 92vw);
+  max-height: min(76vh, 690px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 0.2s;
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
 }
 
 .disaster-popup-container:hover {
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-  border-color: rgba(14, 165, 233, 0.3);
+  border-color: rgba(14, 165, 233, 0.35);
 }
 
-.disaster-popup h3 {
-  margin: 0 0 10px 0;
-  font-size: 18px;
-  color: var(--primary);
+.disaster-popup {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 键盘焦点滚入时避让 sticky header（WCAG 2.4.11）；header 含下边框后约 44px */
+  scroll-padding-top: 46px;
+}
+
+.disaster-popup .popup-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  /* 标题下加一条 1px 线（右侧栏抽屉头部同款：留白 9px + 下边框） */
+  padding: 12px 14px 9px;
+  background: var(--card-bg);
+}
+
+.disaster-popup .popup-header h3 {
+  margin: 0;
+  /* 不再 flex:1 撑满：按标题文字宽度收缩，下面的蓝线才不会横贯整条弹窗。
+     header 是 space-between，标题仍靠左、关闭按钮仍靠右。 */
+  flex: 0 1 auto;
+  max-width: calc(100% - 30px);
+  font-size: 15px;
   font-weight: 600;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  line-height: 1.3;
+  position: relative;
+}
+
+/* 标题下只留一段随文字宽度的 3px 蓝线，与小标题竖条同款（3px、圆角 2px、主色） */
+.disaster-popup .popup-header h3::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+/* --- 概要区 --- */
+.disaster-popup .popup-summary {
+  padding: 4px 14px var(--pop-gap-l);
+  background: transparent;
+}
+
+/* --- 分布 / 编目数据的概要条：不是事件，不套四框 --- */
+.disaster-popup .popup-dataset {
+  padding: 4px 14px 8px;
+  background: rgba(148, 163, 184, 0.06);
+}
+.disaster-popup .pd-kind {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #7dd3fc;
+  background: rgba(125, 211, 252, .14);
+}
+.disaster-popup .pd-kind.is-inventory {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, .14);
+}
+.disaster-popup .pd-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.disaster-popup .pd-note {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* --- 概要区：一行紧凑指标 chip（方案 A）---
+   原 2×2 信息框四个等权重、占两行；改为胶囊条，键弱化、值突出，
+   首项「事件次数」用主色强调，值过长时允许换行，不截断信息。 */
+.disaster-popup .ps-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.disaster-popup .ps-tile {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.14);
+}
+
+/* 四个胶囊全部高亮；首项作为主指标再强一档，不再有灰暗底 */
+.disaster-popup .ps-tile:first-child {
+  background: rgba(14, 165, 233, 0.24);
+}
+.disaster-popup .ps-tile:first-child .pt-val { color: #7dd3fc; }
+
+.disaster-popup .pt-val {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #d8efff;
+  word-break: break-word;
+}
+
+/* 缺失值弱化，避免一排「暂无」抢视线 */
+.disaster-popup .pt-val.is-empty {
+  font-weight: 400;
+  color: #9ec9e8;
+  opacity: 0.8;
+}
+
+.disaster-popup .pt-key {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #9ec9e8;
+}
+
+/* --- 分区：只靠留白与字重分层，不画横线、不加竖色条 --- */
+.disaster-popup .popup-section {
+  padding: 0 var(--pop-pad-x) var(--pop-gap-m);
+}
+
+/* 折叠态：该 section 的标题未展开时，不再向下留白；展开态保持 8px，
+   因此「一行展开、一行折叠」的混合态也不会把展开内容挤到下一行标题上。 */
+.disaster-popup .popup-section:has(> .sec-head[aria-expanded="false"]) {
+  padding-bottom: 0;
+}
+
+.disaster-popup .popup-section h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--pop-gap-s);
+  margin: 0 0 var(--pop-gap-m);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-primary);
+}
+
+/* 小标题前的 3px 竖色条（2026-12-10 恢复）：作为 h4 的首个 flex 子项，
+   不占文档流位置、不影响折叠热区与箭头对齐。 */
+.disaster-popup .popup-section h4::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.disaster-popup .sec-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- 键值行 --- */
+.disaster-popup .kv-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.disaster-popup .kv {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.disaster-popup .kv .k {
+  color: var(--text-secondary);
+}
+
+.disaster-popup .kv .v {
+  min-width: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+/* --- 事件记录：每条一张浅卡片（原为左侧一条蓝竖线） --- */
+.disaster-popup .ev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 全部事件同在一个 .ev-list 里，行距只由 gap 提供，不再有「前 3 条 / 其余」两段
+   兄弟容器造成的第 3→4 条间距缺口。展开后跟随弹窗整体滚动，不单独限高。 */
+.disaster-popup .ev-item {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.disaster-popup .ev-src-idx {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.disaster-popup .ev-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.disaster-popup .ev-time {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 成因做成小 tag，与时间、来源编号同排 */
+.disaster-popup .ev-cause {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 17px;
+  color: #7dd3fc;
+  background: rgba(125, 211, 252, 0.13);
+  word-break: break-word;
+}
+
+/* 正文块（危害叙述 + 事实属性）与元信息行之间的虚线。
+   挂在这一层而不是「事实属性行」：那样只有带属性的 2/18 个图层才出现，
+   其它图层的卡片就没有线。现在只要该卡片有正文，就恰好一条。 */
+.disaster-popup .ev-content.has-meta {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.32);
+}
+
+/* 危害 / 灾情叙述：正文色，独占一行 */
+.disaster-popup .ev-extra:not(.ev-facts) {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.disaster-popup .ev-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* 面积 / 海拔等事实属性：字号与字色弱化，保持层级不喧宾夺主。
+   虚线不挂在这里——详见 .ev-content.has-meta，避免只有带属性的卡片才有线。 */
+.disaster-popup .ev-facts {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+  opacity: 0.85;
+  word-break: break-word;
+}
+
+/* 属性多于 3 项（跃动冰川 9–11 项）改用双列网格：每对「键 值」各占一格，
+   避免串成一行挤成密集小字。左列键弱化、值正文色，扫读时一眼能定位。 */
+.disaster-popup .ev-facts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 10px;
+  font-size: 12px;
+}
+
+.disaster-popup .ev-fact {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.disaster-popup .ev-fact .efk {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+}
+
+.disaster-popup .ev-fact .efv {
+  min-width: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+/* --- 折叠标题行：事件记录 / 数据来源共用一套控件（2026-12-09 popup48）---
+   唯一状态源是 aria-expanded：箭头旋转、折叠间距、正文显隐全部由属性选择器派生，
+   JS 只写这一个属性。负 margin 让命中热区撑满整行，宽度随容器自适应。 */
+.disaster-popup .sec-head.is-toggleable {
+  min-height: var(--sec-hit);
+  box-sizing: border-box;
+  margin-inline: calc(-1 * var(--pop-pad-x));
+  padding-inline: var(--pop-pad-x);
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.disaster-popup .sec-head.is-toggleable:hover:not(:focus-visible) {
+  color: #7dd3fc;
+}
+
+.disaster-popup .sec-head.is-toggleable:active {
+  opacity: 0.85;
+}
+
+/* 仅键盘焦点时出现反色底：实测底/背景 5.14:1、深字/底 5.14:1，无描边线 */
+.disaster-popup .sec-head.is-toggleable:focus-visible {
+  outline: none;
+  background: rgba(125, 211, 252, 0.70);
+  color: var(--card-bg);
+}
+
+/* 焦点反色态下计数跟随行文字色，避免在浅蓝底上继续用浅灰字 */
+.disaster-popup .sec-head.is-toggleable:focus-visible .sec-count {
+  color: inherit;
+}
+
+.disaster-popup .sec-toggle {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 6px solid currentColor;
+  transform-origin: 50% 50%;
+  transition: transform 0.16s ease;
+}
+
+.disaster-popup .sec-head[aria-expanded="false"] .sec-toggle {
+  transform: rotate(-90deg);
+}
+.disaster-popup .sec-head[aria-expanded="true"] .sec-toggle {
+  transform: rotate(0);
+}
+.disaster-popup .sec-head[aria-expanded="false"] {
+  margin-bottom: 0;
+}
+.disaster-popup .sec-head[aria-expanded="true"] {
+  margin-bottom: var(--pop-gap-m);
+}
+.disaster-popup .sec-head[aria-expanded="false"] + .ev-body,
+.disaster-popup .sec-head[aria-expanded="false"] + .src-list {
+  display: none;
+}
+.disaster-popup .sec-head[aria-expanded="true"] + .ev-body,
+.disaster-popup .sec-head[aria-expanded="true"] + .src-list {
+  display: block;
+}
+
+.disaster-popup .src-list p {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 5px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.disaster-popup .src-list p:last-child {
+  margin-bottom: 0;
+}
+
+.disaster-popup .src-idx {
+  flex: 0 0 auto;
+  min-width: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.disaster-popup .src-more {
+  color: var(--primary-glow, #7dd3fc);
+}
+
+/* --- 底部固定工具条：灾害影响区域 ---
+   原来是内容流里一个独立分区：上方横线 + 标题 + 两行按钮 + 大块留白，
+   「清除」还被挤到第二行居中。现移出滚动区，作为 container 的第二个子元素。
+   注意选择器前缀必须是 .disaster-popup-container：工具条是 container 的直接
+   子元素、不是 .disaster-popup 的后代，用后者会匹配不到，全局旧样式（横线、
+   wrap 两行按钮、按钮描边）就会重新生效。 */
+/* 独立浮起的工具条（2026-12-10）：不再四边贴着 container，而是四周留 10px、
+   自成一个 1px 圆角框，看起来是浮在底部的一块独立控件区。 */
+.disaster-popup-container .disaster-buffer-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px;
+  padding: 8px 12px 9px;
+  border: 1px solid var(--rhs-line-2, var(--border-color));
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.07);
+}
+
+.disaster-popup-container .buf-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  /* 用次要灰而非主色白：与右侧 5 个按钮的值文字拉开层级，避免整条一个亮度 */
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.disaster-popup-container .buffer-buttons {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+.disaster-popup-container .buffer-btn,
+.disaster-popup-container .buffer-btn-clear {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: rgba(148, 163, 184, 0.12);
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.disaster-popup-container .buffer-btn-clear {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+}
+
+.disaster-popup-container .buffer-btn:hover,
+.disaster-popup-container .buffer-btn-clear:hover {
+  background: rgba(14, 165, 233, 0.20);
+  color: #7dd3fc;
+}
+
+.disaster-popup-container .buffer-btn.active {
+  background: rgba(14, 165, 233, 0.30);
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+/* --- 窄屏适配：弹窗几乎占满宽度，键列变窄，指标卡固定两列 --- */
+@media (max-width: 640px) {
+  .disaster-popup-container {
+    --sec-hit: 36px;
+    width: 94vw;
+    max-width: 94vw;
+    max-height: 82vh;
+  }
+
+  .disaster-popup .kv {
+    grid-template-columns: 78px 1fr;
+    gap: 8px;
+  }
+
+  .disaster-popup .ps-tiles {
+    gap: 5px;
+  }
+
+  .disaster-popup .psv {
+    font-size: 14px;
+  }
+}
+
+/* 旧规则给 header 的 h3 加下边框，曾与 .popup-header 自身的下边框叠成双线；
+   这里去掉所有线，标题样式统一由 .disaster-popup .popup-header h3 定义。 */
+.disaster-popup h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.disaster-popup .ev-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
 }
 
 .disaster-popup p {
@@ -5551,25 +6079,9 @@ body.rhs-v2 .disaster-layer-check-mark {
   width: 14px; height: 14px; font-size: 9px; background: var(--mod);
 }
 
-/* 灾害数据库：分类图层列表下方的数据来源说明 */
-.disaster-source-note {
-  margin: 8px 0 0;
-  padding: 9px 11px;
-  background: rgba(27, 40, 64, .5);
-  border: 1px solid var(--rhs-line, rgba(125, 211, 252, .18));
-  border-radius: 8px;
-}
-.disaster-source-title {
-  display: flex; align-items: center; gap: 6px;
-  margin: 0 0 5px;
-  font-size: 10.5px; font-weight: 500; color: var(--mod-ink, #fef3c7);
-}
-.disaster-source-title i { font-size: 10px; opacity: .85; }
-.disaster-source-note p {
-  margin: 0;
-  font-size: 11px; line-height: 1.6; color: var(--rhs-ink-2, #b7c6dc);
-  overflow-wrap: anywhere;
-}
+/* 侧栏「数据来源说明」已移除：如今每个分类混合了新编目与多份历史数据，
+   单一文献引用已对不上；数据性质（分布 / 编目）直接写进图层名，
+   时间跨度、范围与来源由点位弹窗按数据性质分别承载。 */
 
 /* 表单 / 标签 / 按钮：紧凑单轴，不再用大号白底控件 */
 body.rhs-v2 .alert-category-sidebar-content > label,
@@ -5823,7 +6335,6 @@ body.rhs-v2 .decision-sidebar h4 {
 }
 /* 旧版 60px 双线装饰不再保留 */
 body.rhs-v2 .alert-section-title::after { display: none !important; }
-body.rhs-v2 .disaster-source-title { font-size: 11px; }
 
 /* 洪水灾害风险评估：权重面板字号来自 alert.html 内联 <style> 旧口径
    （11 / 11.5 / 12.5 / 13 / 14px 混用），此处按右侧栏统一口径拉回：
@@ -6441,6 +6952,12 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {
+    animation: none;
+  }
+  /* 折叠标题行与箭头旋转同样退化为瞬切 */
+  .disaster-popup .sec-head,
+  .disaster-popup .sec-toggle {
+    transition-duration: 0.01ms !important;
     animation: none;
   }
 }

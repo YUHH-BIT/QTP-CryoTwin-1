@@ -200,6 +200,11 @@ def _build_disaster_cases(cur):
     cur.execute('DELETE FROM kb_disaster_cases')
     total = 0
     for dtype, filename, cname in DISASTER_TYPES:
+        # 新增的 2 类（冰川泥石流/冰川滑塌）没有历史 GeoJSON，filename 为 None；
+        # 它们的数据在 data/processed/geo/disaster/ 与 disaster_catalog.db 里，
+        # 由 P4 的专门构建步骤处理，这里跳过不报错。
+        if not filename:
+            continue
         # 8 类灾害 GeoJSON 全部归入 geo/disaster/
         path = os.path.join(GEO_DIR, 'disaster', filename)
         if not os.path.exists(path):
@@ -603,11 +608,26 @@ TYPE_KEYWORDS = {
     'rainfall_floods': ['降雨', '暴雨', '降水', 'PFs', '雨洪'],
     'snowmelt_floods': ['融雪', '雪融', 'SFs', '积雪融水'],
     'glacial_lake_floods': ['冰湖', '溃决', 'GLOF', '冰川湖'],
+    'moraine_lake_floods': ['冰碛湖', '冰碛'],
+    'ice_dam_lake_floods': ['冰坝湖', '冰坝'],
     'landslide_dam_floods': ['滑坡', '堰塞湖', 'LLOF', '堵江'],
+    'mixed_floods': ['混合型洪水', '冰川混合型', '混合洪水'],
+    'glacier_melt_floods': ['冰川融水', '融水型洪水'],
     'glacier_surging': ['跃动', '冰川前进', 'surge'],
     'rts_qtp': ['热融', '滑塌', '热喀斯特', 'RTS', '冻土退化'],
-    'avalanche_hazard': ['雪崩'],
+    'rts_qtp_distribution': ['热融滑塌分布', '热融滑塌范围', '滑塌分布范围'],
+    'avalanche_hazard': ['雪崩危害范围'],
+    'slab_avalanche': ['板状雪崩', '板状'],
+    'snow_avalanche': ['雪崩'],
+    'wet_snow_avalanche': ['湿雪雪崩', '湿雪'],
+    'ice_snow_avalanche': ['冰雪雪崩'],
+    'ice_avalanche': ['冰崩'],
+    'ice_rock_avalanche': ['冰岩崩'],
+    'rock_avalanche': ['岩崩'],
     'blizzard_hazard': ['风吹雪', '白毛风', '暴风雪'],
+    'glacier_debris_flow': ['冰川泥石流'],
+    'debris_flow': ['泥石流'],
+    'glacier_collapse': ['冰川滑塌'],
 }
 GENERIC_TYPE_KEYWORDS = {'洪水': 'rainfall_floods', '洪灾': 'rainfall_floods'}
 REGION_KEYWORDS = ['西藏', '青海', '新疆', '四川', '云南', '甘肃', '那曲', '阿里', '日喀则',

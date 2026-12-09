@@ -3,7 +3,7 @@
     "conftest.py",
     "webgis_backend",
     "scripts",
-    "tests",
+    "research/tests",
     "research"
   ],
   "exclude": [

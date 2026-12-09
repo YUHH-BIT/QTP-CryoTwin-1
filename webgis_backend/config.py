@@ -20,9 +20,54 @@ DISASTER_TYPES = [
     ('landslide_dam_floods', 'LLOFs_HMA.geojson', '滑坡堰塞湖溃决型洪水(LLOFs)'),
     ('glacier_surging', 'surging_glacier_inventory_gamdam_v2.geojson', '冰川跃动'),
     ('rts_qtp', 'RTS-QTP.geojson', '热融滑塌(RTS)'),
+    # 2026-12-09：热融滑塌按数据性质拆成两个独立图层开关。
+    # 文件名给 None —— 它复用 rts_qtp 的 legacy 分布面（见 disaster._LEGACY_ALIAS），
+    # 不单独物化入库，也不要为它生成 processed/<code>.geojson。
+    ('rts_qtp_distribution', None, '热融滑塌分布'),
     ('avalanche_hazard', '雪崩危害范围.geojson', '雪崩灾害'),
     ('blizzard_hazard', '风吹雪危害范围.geojson', '风吹雪灾害'),
+    # 2026-12-08 新增：来自新编目数据集，没有历史 GeoJSON，仅由
+    # data/processed/geo/disaster/<type_code>.geojson 提供（文件名给 None）
+    ('glacier_debris_flow', None, '冰川泥石流'),
+    ('glacier_collapse', None, '冰川滑塌'),
+    # 2026-12-09：按原始 Excel 第 5 列已标注的类型细分。原来把 7 种雪崩、
+    # 3 种湖溃决、2 种泥石流合并成大类型，现恢复原始粒度；没有历史 GeoJSON，
+    # 同样只由 data/processed/geo/disaster/<type_code>.geojson 提供。
+    ('moraine_lake_floods', None, '冰碛湖溃决型洪水'),
+    ('ice_dam_lake_floods', None, '冰坝湖溃决型洪水'),
+    ('mixed_floods', None, '混合型洪水'),
+    ('glacier_melt_floods', None, '冰川融水型洪水'),
+    ('slab_avalanche', None, '板状雪崩'),
+    ('snow_avalanche', None, '雪崩'),
+    ('wet_snow_avalanche', None, '湿雪雪崩'),
+    ('ice_snow_avalanche', None, '冰雪雪崩'),
+    ('ice_avalanche', None, '冰崩'),
+    ('ice_rock_avalanche', None, '冰岩崩'),
+    ('rock_avalanche', None, '岩崩'),
+    ('debris_flow', None, '泥石流'),
 ]
+
+# 事件详情（events[].details）的语义角色：预处理判一次、前端按角色排版。
+# 这是弹窗展示逻辑的唯一依据——不同数据字段各异，但每条信息都归入三类角色之一：
+#   time    时间（不由 details 承担，来自事件 d/y/ye）
+#   cause   成因/原因        → 与时间同一行（都很短）
+#   story   灾情/影响/备注等叙述 → 独占一行（通常较长）
+#   fact    面积/海拔/类型等短属性 → 合并成一行，用 · 串起
+# 新增数据类型只需把新字段的中文标签加进对应集合，前端无需改动。
+DETAIL_ROLE_SETS = {
+    'cause': ('成因', '原因', '触发因素'),
+    'story': ('灾害影响', '灾情', '影响范围', '发生地', '备注', '损失'),
+}
+DETAIL_DEFAULT_ROLE = 'fact'
+
+
+def detail_role(label):
+    """给一条详情标签判定语义角色；未登记的标签一律当作短属性 fact。"""
+    label = str(label or '').strip()
+    for role, labels in DETAIL_ROLE_SETS.items():
+        if label in labels:
+            return role
+    return DETAIL_DEFAULT_ROLE
 
 
 def _load_env_file(env_path):
