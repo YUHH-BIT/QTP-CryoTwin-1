@@ -3101,36 +3101,11 @@ position: absolute;
   background: transparent;
 }
 
-/* --- 分布 / 编目数据的概要条：不是事件，不套四框 --- */
+/* --- 分布 / 编目数据的概要条：与事件模板共用同一套胶囊（类型 / 时间 / 区域），
+   不额外定义字号字色，胶囊的全部样式继承 .ps-tile / .pt-key / .pt-val --- */
 .disaster-popup .popup-dataset {
-  padding: 4px 14px 8px;
-  background: rgba(148, 163, 184, 0.06);
-}
-.disaster-popup .pd-kind {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 1px 8px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 18px;
-  color: #7dd3fc;
-  background: rgba(125, 211, 252, .14);
-}
-.disaster-popup .pd-kind.is-inventory {
-  color: #fbbf24;
-  background: rgba(251, 191, 36, .14);
-}
-.disaster-popup .pd-meta {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.disaster-popup .pd-note {
-  margin: 7px 0 0;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--text-secondary);
+  padding: 4px 14px var(--pop-gap-l);
+  background: transparent;
 }
 
 /* --- 概要区：一行紧凑指标 chip（方案 A）---
@@ -3153,12 +3128,9 @@ position: absolute;
   background: rgba(14, 165, 233, 0.14);
 }
 
-/* 四个胶囊全部高亮；首项作为主指标再强一档，不再有灰暗底 */
-.disaster-popup .ps-tile:first-child {
-  background: rgba(14, 165, 233, 0.24);
-}
-.disaster-popup .ps-tile:first-child .pt-val { color: #7dd3fc; }
-
+/* 四个胶囊完全平级：事件/时间/坐标/地点是同级信息，不再让首项"再强一档"。
+   原规则用 :first-child 表达"事件次数是主指标"，但那只绑定排列位置、不绑定含义，
+   顺序一调高亮就落到错的胶囊上；且四个本来就全高亮，再强一档反而让其余显得次要。 */
 .disaster-popup .pt-val {
   flex: 0 1 auto;
   min-width: 0;
@@ -3421,11 +3393,13 @@ position: absolute;
   margin-bottom: var(--pop-gap-m);
 }
 .disaster-popup .sec-head[aria-expanded="false"] + .ev-body,
-.disaster-popup .sec-head[aria-expanded="false"] + .src-list {
+.disaster-popup .sec-head[aria-expanded="false"] + .src-list,
+.disaster-popup .sec-head[aria-expanded="false"] + .ds-body {
   display: none;
 }
 .disaster-popup .sec-head[aria-expanded="true"] + .ev-body,
-.disaster-popup .sec-head[aria-expanded="true"] + .src-list {
+.disaster-popup .sec-head[aria-expanded="true"] + .src-list,
+.disaster-popup .sec-head[aria-expanded="true"] + .ds-body {
   display: block;
 }
 
@@ -3479,8 +3453,10 @@ position: absolute;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;
-  /* 用次要灰而非主色白：与右侧 5 个按钮的值文字拉开层级，避免整条一个亮度 */
-  color: var(--text-secondary);
+  /* 冰蓝而非主色蓝：主色 #3b82f6 在工具条底(#233148)上只有 3.56:1，低于正文门槛；
+     冰蓝 #7dd3fc 实测 7.85:1。同时它靠"色相"与右侧灰字按钮区分，
+     不会回到「同样亮度、没有区分度」的问题。 */
+  color: var(--ice);
   white-space: nowrap;
 }
 

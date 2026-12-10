@@ -188,10 +188,24 @@ const MEASURE = `(() => {
     // 事实属性网格：>3 项时启用
     factGridBlocks: box.querySelectorAll('.ev-facts-grid').length,
     factCells: box.querySelectorAll('.ev-fact').length,
-    // 分布 / 编目模板：性质徽章、说明与「范围属性 / 编目属性」区
-    dsKind: ((box.querySelector('.pd-kind') || {}).textContent || '').trim(),
+    // 分布 / 编目模板：胶囊（类型/年代/区域）+ 说明 + 可折叠的属性区
+    // 2026-12-10：性质徽章改成胶囊后，从 .ps-tile[data-key="类型"] 取值。
+    dsKind: (() => {
+      const t = box.querySelector('.popup-dataset .ps-tile[data-key="类型"] .pt-val');
+      return t ? (t.textContent || '').trim() : '';
+    })(),
+    dsTiles: [...box.querySelectorAll('.popup-dataset .ps-tile')]
+      .map(t => ((t.querySelector('.pt-key') || {}).textContent || '').trim()).join(','),
     dsNote: ((box.querySelector('.pd-note') || {}).textContent || '').trim(),
+    // 2026-12-10：说明小字已按用户要求删除，此处记录其是否存在（断言要求为 false）
+    dsNoteExists: !!box.querySelector('.pd-note'),
     dsSection: !!box.querySelector('.section-dataset'),
+    // 属性区折叠状态：默认折叠，点标题可展开
+    dsHeadToggleable: !!box.querySelector('.dataset-head.is-toggleable'),
+    dsBodyDisplay: (() => {
+      const el = box.querySelector('.ds-body');
+      return el ? getComputedStyle(el).display : null;
+    })(),
     dsText: ((box.querySelector('.section-dataset') || {}).innerText || '')
       .replace(/\s+/g, ' ').trim(),
     restDisplay: rest ? getComputedStyle(rest).display : null,
@@ -479,8 +493,9 @@ writeFileSync(path.join(OUT, 'popup_report.json'), JSON.stringify(report, null, 
 // ---- 新旧数据弹窗结构一致性检查 -------------------------------------------
 // 判据只有四条：四框标签相同、事件记录居首、数据来源收尾、无横向溢出。
 // 旧数据归一化若失效（events 没生成、原始列被分区平铺），这几条会直接挂。
-// 2026-12-10：坐标提前到第三位，与事件、跨度同排；地点（长串）排在最右自然换行。
-const pointTiles = '事件,跨度,坐标,地点';
+// 2026-12-10：坐标提前到第三位，与事件、时间同排；地点（长串）排在最右自然换行。
+// 胶囊标签由「跨度」改为「时间」：单次事件/同一年时值就是单一年份，叫跨度不符实。
+const pointTiles = '事件,时间,坐标,地点';
 const checks = [];
 for (const r of report) {
   const b = r.before;
@@ -494,29 +509,34 @@ for (const r of report) {
   const isDataset = b.dsSection === true;
 
   if (isDataset) {
-    // 分布 / 编目数据不套事件模板：没有四框、没有「事件记录」区，
-    // 首段应是「范围属性 / 编目属性」，性质徽章与说明齐全。
-    checks.push([`${r.scenario} 分布模板无四框`, b.tileKeys === '', b.tileKeys]);
-    checks.push([`${r.scenario} 性质徽章`, /^(分布范围|冰川编目)$/.test(b.dsKind || ''), b.dsKind]);
-    // 2026-12-09：性质条改为逐图层点名原始数据集与裁剪口径（用户选定「乙」），
-    // 不再用「不含逐次灾害事件」这类通用防御性句。
-    const wantNote = {
-      polygon:  '由 1982–1984 年横断山区雪崩危害范围数据裁剪而来。',
-      blizzard: '由 1982–1984 年横断山区风吹雪灾害数据裁剪而来。',
-      rtsdist:  '由 2018–2020 年青藏高原热融滑塌分布数据裁剪而来。',
-      surge:    '由 1970 年以来至 2023 年高亚洲跃动冰川编目按青藏高原裁剪而来。'
-    }[r.scenario];
-    checks.push([`${r.scenario} 性质条写明裁剪来源`,
-                 !!wantNote && b.dsNote === wantNote, b.dsNote]);
+    // 分布 / 编目数据：前面是「类型 / 时间 / 区域」三胶囊（与事件模板同一套胶囊样式），
+    // 后面属性区可折叠，默认收起；标题与右侧栏一致。
+    checks.push([`${r.scenario} 分布模板三胶囊`, b.dsTiles === '类型,时间,区域', b.dsTiles]);
+    // 2026-12-10：badge 统一为「分布数据 / 编目数据」，与右侧栏、标题同口径
+    checks.push([`${r.scenario} 类型胶囊值`, /^(分布数据|编目数据)$/.test(b.dsKind || ''), b.dsKind]);
+    // 2026-12-10：说明小字按用户要求删除，这里断言它确实不存在（回归保护）
+    checks.push([`${r.scenario} 无说明小字`, b.dsNoteExists === false, String(b.dsNoteExists)]);
+    // 折叠头里含「详细信息 + N 项」计数，用前缀匹配（与事件记录居首同处理）
     checks.push([`${r.scenario} 属性区居首`,
-                 /^(范围属性|编目属性)$/.test(titles[0] || ''), b.sectionTitles]);
+                 /^详细信息/.test(titles[0] || ''), b.sectionTitles]);
     checks.push([`${r.scenario} 不出现事件记录区`,
                  !/事件记录/.test(b.sectionTitles || ''), b.sectionTitles]);
+    // 2026-12-10：属性区与事件记录同构，默认折叠、可点开
+    checks.push([`${r.scenario} 属性区默认折叠`,
+                 b.dsHeadToggleable === true && b.dsBodyDisplay === 'none',
+                 `toggle=${b.dsHeadToggleable} body=${b.dsBodyDisplay}`]);
+    // 2026-12-10：弹窗标题必须与右侧栏图层名一字不差（同一图层四处只允许一套叫法）
+    const wantTitle = {
+      polygon: '雪崩分布', blizzard: '风吹雪分布',
+      rtsdist: '热融滑塌分布', surge: '跃动冰川编目'
+    }[r.scenario];
+    checks.push([`${r.scenario} 标题与侧栏一致`,
+                 !!wantTitle && b.title === wantTitle, `${b.title} vs ${wantTitle}`]);
   } else {
     // 面积已移到事件记录区，事件类弹窗概要网格都只有固定四框
     checks.push([`${r.scenario} 四框标签(无面积网格)`, b.tileKeys === pointTiles, b.tileKeys]);
-    // 2026-12-10：坐标必须在第三位，与事件、跨度同处第一行；地点排最后自然换行。
-    checks.push([`${r.scenario} 坐标与事件跨度同排`,
+    // 2026-12-10：坐标必须在第三位，与事件、时间同处第一行；地点排最后自然换行。
+    checks.push([`${r.scenario} 坐标与事件时间同排`,
                  !!(b.tileRowTops && b.tileRowTops[0] === b.tileRowTops[1] &&
                     b.tileRowTops[1] === b.tileRowTops[2]),
                  JSON.stringify(b.tileRowTops)]);
@@ -585,11 +605,11 @@ for (const r of report) {
     // 旧事件数据的关键回归点：归一化后必须和新数据一样有事件条目
     checks.push([`${r.scenario} 旧数据有事件条目`, b.evItems >= 1, String(b.evItems)]);
   }
-  // 雪崩/风吹雪面：面积必须出现在「范围属性」区，且该区非空
+  // 雪崩/风吹雪面：面积必须出现在「分布信息」区，且该区非空
   if (r.scenario === 'polygon' || r.scenario === 'blizzard') {
     const dsText = String(b.dsText || '');
-    checks.push([`${r.scenario} 面积在范围属性区`, /面积/.test(dsText) && /km²/.test(dsText), dsText]);
-    checks.push([`${r.scenario} 范围属性非空`, dsText.trim().length > 0, String(b.factCells)]);
+    checks.push([`${r.scenario} 面积在分布信息区`, /面积/.test(dsText) && /km²/.test(dsText), dsText]);
+    checks.push([`${r.scenario} 分布信息非空`, dsText.trim().length > 0, String(b.factCells)]);
   }
   // 2026-12-09 新细分类型：必须能加载、有事件、弹窗标题与类型名一致
   const newTypeNames = {
@@ -607,7 +627,7 @@ for (const r of report) {
                  `blocks=${b.factGridBlocks} cells=${b.factCells}`]);
     const gridText = String(b.dsText || '');
     checks.push([`${r.scenario} 网格含键值`, /面积/.test(gridText) && /坡度/.test(gridText), gridText.slice(0, 160)]);
-    checks.push([`${r.scenario} 标明为冰川编目`, b.dsKind === '冰川编目', String(b.dsKind)]);
+    checks.push([`${r.scenario} 标明为编目数据`, b.dsKind === '编目数据', String(b.dsKind)]);
   }
   // 数据来源一律默认折叠（含单条来源），点标题可展开
   checks.push([`${r.scenario} 数据来源默认折叠`,

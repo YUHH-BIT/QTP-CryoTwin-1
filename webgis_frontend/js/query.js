@@ -90,29 +90,28 @@ const LAYER_SOURCES = {
     'rts_qtp_distribution': '罗京. (2023). 青藏高原多年冻土区热融滑塌分布数据（2018-2020）. 国家青藏高原科学数据中心.'
 };
 
-// 面要素的标题要说清它是什么范围，不能只写类型名
-const POLYGON_TITLES = {
-    'avalanche_hazard': '雪崩危害范围',
-    'blizzard_hazard': '风吹雪危害范围',
-    'rts_qtp': '热融滑塌边界',
-    'rts_qtp_distribution': '热融滑塌分布范围',
-    'glacier_surging': '跃动冰川'
-};
+// 面要素的标题要说清它是什么范围，不能只写类型名。
+// 2026-12-10：原先这里另有一张 POLYGON_TITLES，与右侧栏图层名两套叫法
+// （「雪崩危害范围」vs「雪崩分布」）。已删除——分布/编目类统一由
+// DATASET_KIND.title 决定，其余面要素用「类型名 + 范围」兜底，只有一份命名来源。
 
 // 分布 / 编目类旧数据集：记的是制图范围或冰川清单，不是「带发生时间的灾害事件」。
 // 时间跨度与范围是数据集说明给定的元信息（源要素本身没有事件时间字段），
 // 弹窗据此单独排版，不套事件记录模板。口径由用户口述给定，见 2026-12-09 日志。
-// note 逐图层点名原始数据集与裁剪口径（用户 2026-12-09 选定「乙」），不再用通用句。
+//
+// 2026-12-10：分布/编目做成与事件模板同构的弹窗——前面「类型 / 时间 / 区域」三胶囊，
+// 后面属性区可折叠。title 必须与 query.html 的 .disaster-layer-name 一字不差（验收会比对）；
+// badge 统一「分布数据 / 编目数据」，属性区标题统一「详细信息」。
+// 同一图层在侧栏、弹窗标题、胶囊、属性区四处只允许一套叫法。
 const DATASET_KIND = {
-    'avalanche_hazard': { badge: '分布范围', span: '1982–1984', region: '横断山区', label: '范围属性',
-        note: '由 1982–1984 年横断山区雪崩危害范围数据裁剪而来。' },
-    'blizzard_hazard': { badge: '分布范围', span: '1982–1984', region: '横断山区', label: '范围属性',
-        note: '由 1982–1984 年横断山区风吹雪灾害数据裁剪而来。' },
-    'glacier_surging': { badge: '冰川编目', span: '1970 年以来–2023', region: '青藏高原',
-        label: '编目属性', inventory: true,
-        note: '由 1970 年以来至 2023 年高亚洲跃动冰川编目按青藏高原裁剪而来。' },
-    'rts_qtp_distribution': { badge: '分布范围', span: '2018–2020', region: '青藏高原', label: '范围属性',
-        note: '由 2018–2020 年青藏高原热融滑塌分布数据裁剪而来。' }
+    'avalanche_hazard': { title: '雪崩分布', badge: '分布数据',
+        span: '1982–1984', region: '横断山区', label: '详细信息' },
+    'blizzard_hazard': { title: '风吹雪分布', badge: '分布数据',
+        span: '1982–1984', region: '横断山区', label: '详细信息' },
+    'glacier_surging': { title: '跃动冰川编目', badge: '编目数据',
+        span: '1970 年以来–2023', region: '青藏高原', label: '详细信息' },
+    'rts_qtp_distribution': { title: '热融滑塌分布', badge: '分布数据',
+        span: '2018–2020', region: '青藏高原', label: '详细信息' }
 };
 
 // 归一化后的旧要素带 dataset='legacy'。热融滑塌已拆成两个图层：
@@ -123,11 +122,14 @@ function datasetKindOf(layerId, properties) {
     return (k && properties.dataset === 'legacy') ? k : null;
 }
 
-// 标题只用灾害类型名（面要素用「…范围」），不再拼接地点：地点已经固定出现在
-// 四框的「地点」格里，拼进标题会让同类灾害的弹窗标题长短不一、看起来不统一。
-function buildPopupTitle(layerId, typeName, isPolygon) {
+// 标题：分布/编目类一律用 DATASET_KIND.title（与右侧栏同源）；
+// 事件类用灾害类型名，面要素补「范围」。不拼地点——地点已在胶囊里，
+// 拼进标题会让同类弹窗标题长短不一。
+// 判据与模板同源：都看 datasetKindOf 的结果，避免「标题说分布、正文走事件模板」。
+function buildPopupTitle(kind, typeName, isPolygon) {
+    if (kind) return kind.title;
     if (!isPolygon) return typeName;
-    return POLYGON_TITLES[layerId] || `${typeName}范围`;
+    return `${typeName}范围`;
 }
 
 function siteCountryOf(p) {
@@ -507,8 +509,8 @@ class DisasterLayerManager {
         const layerId = feature.get('layerId') || '未知类型';
         const typeName = feature.get('type_name') || DISASTER_TYPE_NAMES[layerId] || layerId;
         const isPolygon = geometry.getType() !== 'Point';
-        const title = buildPopupTitle(layerId, typeName, isPolygon);
         const kind = datasetKindOf(layerId, properties);
+        const title = buildPopupTitle(kind, typeName, isPolygon);
 
         // events 是弹窗唯一的数据来源：事件次数、年份跨度都从这里算，
         // 不再和 properties.event_count 各算一套——否则会出现「顶部 1 次、下面没有事件」。
@@ -554,15 +556,23 @@ class DisasterLayerManager {
         this.currentFeature = feature;
     }
 
-    // 分布 / 编目数据的概要条：不套「事件 / 跨度 / 地点 / 坐标」四框，
-    // 徽章与年代范围之外，用一句按图层点名原始数据集和裁剪口径的说明。
+    // 分布 / 编目数据的概要条：与事件模板完全同一套胶囊（类型 / 时间 / 区域），
+    // 不再另加说明小字——数据集口径已由「类型」胶囊与标题表达。
     renderDatasetIntro(kind) {
-        const inventory = !!kind.inventory;
-        return '<div class="popup-dataset">' +
-            `<span class="pd-kind${inventory ? ' is-inventory' : ''}">${escapeHtml(kind.badge)}</span>` +
-            `<span class="pd-meta">${escapeHtml(kind.span)} · ${escapeHtml(kind.region)}</span>` +
-            `<p class="pd-note">${escapeHtml(kind.note)}</p>` +
-            '</div>';
+        const tiles = [
+            ['类型', kind.badge],
+            ['时间', kind.span],
+            ['区域', kind.region]
+        ];
+        let html = '<div class="popup-dataset"><div class="ps-tiles">';
+        for (const [k, v] of tiles) {
+            html += `<div class="ps-tile" data-key="${escapeHtml(k)}">` +
+                    `<span class="pt-key">${escapeHtml(k)}</span>` +
+                    `<span class="pt-val">${escapeHtml(v)}</span>` +
+                    '</div>';
+        }
+        html += '</div></div>';
+        return html;
     }
 
     // 分布 / 编目要素的属性：归一化时把面积/周长/冰川参数放在一条 event 的
@@ -582,8 +592,17 @@ class DisasterLayerManager {
             });
         });
 
+        // 与事件记录同构的可折叠分区：标题 → 箭头 → 计数，默认折叠，
+        // 状态源仍是 aria-expanded（CSS 派生箭头/间距/显隐），委托复用 .sec-head。
+        const n = facts.length;
         let html = '<section class="popup-section section-dataset">';
-        html += `<h4>${escapeHtml(kind.label)}</h4>`;
+        html += '<h4 class="dataset-head sec-head is-toggleable" role="button" tabindex="0"' +
+                ' aria-expanded="false" aria-controls="pop-ds-body" id="pop-ds-head">';
+        html += `<span class="sec-title">${escapeHtml(kind.label)}</span>`;
+        html += '<span class="sec-toggle" aria-hidden="true"></span>';
+        html += `<span class="sec-count">${n} 项</span>`;
+        html += '</h4>';
+        html += '<div class="ds-body" id="pop-ds-body" role="region" aria-labelledby="pop-ds-head">';
         for (const t of narrative) html += `<div class="ev-extra">${escapeHtml(t)}</div>`;
         if (facts.length > 3) {
             html += '<div class="ev-extra ev-facts ev-facts-grid">';
@@ -600,6 +619,7 @@ class DisasterLayerManager {
         } else {
             html += '<p class="ev-extra">该要素无附加属性</p>';
         }
+        html += '</div>';
         html += '</section>';
         return html;
     }
@@ -628,11 +648,13 @@ class DisasterLayerManager {
         const y0 = years.length ? Math.min.apply(null, years) : properties.first_year;
         const y1 = years.length ? Math.max.apply(null, years) : properties.last_year;
 
-        // 排列顺序即视觉顺序：事件 / 跨度 / 坐标 放第一行（都是短值，能并排），
+        // 排列顺序即视觉顺序：事件 / 时间 / 坐标 放第一行（都是短值，能并排），
         // 地点在最右、常是「行政单位 · 国家」长串，自然换到第二行，不再把坐标挤下去。
+        // 标签用「时间」而不是「跨度」：只有一次事件或同一年时，值本来就是单个年份，
+        // 叫「跨度」既不符实（没有跨度可言）也容易让人误以为是时长。
         const tiles = [
             ['事件', n > 0 ? `${n} 次` : '暂无'],
-            ['跨度', formatYearRange(y0, y1) || '暂无'],
+            ['时间', formatYearRange(y0, y1) || '暂无'],
             ['坐标', coord],
             ['地点', place]
         ];
