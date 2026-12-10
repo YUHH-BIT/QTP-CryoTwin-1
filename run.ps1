@@ -1,6 +1,6 @@
 ﻿# Cryo-floods 启动器（PowerShell 薄壳，全部逻辑在 scripts\start.py）
-# 用法：powershell -ExecutionPolicy Bypass -File .\run.ps1 [-Port 5001] [-NoBrowser]
-param([int]$Port = 0, [switch]$NoBrowser)
+# 用法：powershell -ExecutionPolicy Bypass -File .\run.ps1 [-Port 5001] [-NoBrowser] [-Debug]
+param([int]$Port = 0, [switch]$NoBrowser, [switch]$Debug)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -19,6 +19,7 @@ if (-not (Test-Path $py)) {
 $argsList = @((Join-Path $PSScriptRoot 'scripts\start.py'))
 if ($Port -gt 0) { $argsList += @('--port', $Port) }
 if ($NoBrowser)  { $argsList += '--no-browser' }
+if ($Debug)      { $argsList += '--debug' }
 
 & $py $argsList
 exit $LASTEXITCODE

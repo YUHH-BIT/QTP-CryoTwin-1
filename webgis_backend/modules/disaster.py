@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, current_app
 import os
 import re
 import json
+import gzip
 import sqlite3
 import logging
 from datetime import date, timedelta
@@ -402,6 +403,119 @@ def _normalize_legacy(legacy, layer_id, path):
     return out
 
 
+# ---------------------------------------------------------------- 成品层（disaster_layer）
+# 2026-12-10：数据库改为「成品库」。
+# 原先库里是半成品且分散：编目在 disaster_site / disaster_event（点位与事件分表），
+# 旧数据在 disaster_legacy_feature（每条一整段 geometry_json + props_json），
+# 而前端要的「一个点位 + 嵌套 events 数组」这个成品结构只存在于
+# data/processed/geo 的 GeoJSON 文件里。于是运行时必须现场 _merge_layers() 合并新旧、
+# 按坐标去重，并保留一条回退到 raw GeoJSON 现场算 pyproj 面积的路径。
+#
+# 现在 ETL 阶段把每个图层算好（合并 / 归一化 / 面积 / events 嵌套），
+# 以 gzip 压缩的完整 FeatureCollection 存进 disaster_layer 一行。
+# 运行时一条 SELECT 即可，零合并零计算。表缺失或该层未入库时回退原始路径，
+# 保证系统不中断、也允许单层先迁移。
+_WAREHOUSE_CACHE = {}
+# 已解压的响应体缓存。存 bytes 而不是 dict：dict 解析后内存膨胀 3–5 倍，
+# 而 bytes 就是可以直接发给浏览器的东西，省掉每次请求的 json.loads + json.dumps。
+_PAYLOAD_CACHE = {}
+
+
+def _db_path():
+    return os.path.join(get_project_root(), 'data', 'processed', 'db', 'disaster_catalog.db')
+
+
+def _open_db_ro(db_path):
+    return sqlite3.connect('file:%s?mode=ro' % db_path.replace('\\', '/'), uri=True)
+
+
+def load_layer_from_warehouse(layer_id):
+    """从 disaster_layer 成品表读一个图层；无表 / 无该层返回 None。"""
+    if layer_id in _WAREHOUSE_CACHE:
+        return _WAREHOUSE_CACHE[layer_id]
+    db_path = _db_path()
+    if not os.path.exists(db_path) or os.path.getsize(db_path) == 0:
+        return None
+    try:
+        con = _open_db_ro(db_path)
+        try:
+            row = con.execute(
+                'SELECT payload, feature_count FROM disaster_layer WHERE layer_id=?',
+                (layer_id,)).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return None
+        payload, expected = row
+        data = json.loads(gzip.decompress(payload).decode('utf-8'))
+        actual = len(data.get('features') or [])
+        if expected is not None and actual != expected:
+            logger.warning('成品层计数不符 %s：表内 %s，payload 实际 %d', layer_id, expected, actual)
+        _WAREHOUSE_CACHE[layer_id] = data
+        logger.info('从成品层读取 %s：%d 要素', layer_id, actual)
+        return data
+    except (sqlite3.Error, OSError, ValueError, TypeError, gzip.BadGzipFile) as e:
+        logger.warning('读成品层失败（回退原始路径）：%s — %s', layer_id, e)
+        return None
+
+
+def read_layer_payload(layer_id):
+    """从成品层取出可直接作为响应体的 JSON 字节，返回 (body, feature_count)。
+
+    这是成品层的正统用法：库里存的就是「已经序列化好、可以直接发给前端」的
+    FeatureCollection 文本。省掉每次请求的 json.loads（实测跃动冰川 20.4 MB
+    要 1.2 s）与 json.dumps（1.5 s），只付一次 gzip 解压（0.2 s）。
+
+    无表 / 无该层 / 解码失败返回 None，由调用方回退原始路径。
+    """
+    if layer_id in _PAYLOAD_CACHE:
+        return _PAYLOAD_CACHE[layer_id]
+    db_path = _db_path()
+    if not os.path.exists(db_path) or os.path.getsize(db_path) == 0:
+        return None
+    try:
+        con = _open_db_ro(db_path)
+        try:
+            row = con.execute(
+                'SELECT payload, encoding, feature_count FROM disaster_layer WHERE layer_id=?',
+                (layer_id,)).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return None
+        payload, encoding, count = row
+        body = bytes(payload) if encoding == 'plain' else gzip.decompress(payload)
+        out = (body, count)
+        _PAYLOAD_CACHE[layer_id] = out
+        logger.info('成品层直出 %s：%s 要素，%.1f MB', layer_id, count, len(body) / 1048576.0)
+        return out
+    except (sqlite3.Error, OSError, ValueError, TypeError, gzip.BadGzipFile) as e:
+        logger.warning('成品层取响应体失败（回退原始路径）：%s — %s', layer_id, e)
+        return None
+
+
+def warehouse_feature_counts():
+    """一次查出全部图层要素数，供 /api/disaster/types 用。
+
+    原先该接口为统计数量要对 23 个图层逐个 load_disaster_data()，
+    背后触达全量 34.9 MB；成品层一条 SQL 就够。
+    无表时返回 None，由调用方回退。
+    """
+    db_path = _db_path()
+    if not os.path.exists(db_path) or os.path.getsize(db_path) == 0:
+        return None
+    try:
+        con = _open_db_ro(db_path)
+        try:
+            rows = con.execute('SELECT layer_id, feature_count FROM disaster_layer').fetchall()
+        finally:
+            con.close()
+        return {r[0]: r[1] for r in rows} if rows else None
+    except (sqlite3.Error, OSError, ValueError, TypeError) as e:
+        logger.warning('读成品层计数失败（回退逐层统计）：%s', e)
+        return None
+
+
 # ---------------------------------------------------------------- 从库读物化后的 legacy
 # 预处理阶段已把 8 个 legacy 图层归一化（含几何面积）写进 disaster_legacy_feature。
 # 后端优先读这张表：运行时不再做字段映射、时间解析和 pyproj 面积计算。
@@ -490,8 +604,15 @@ _SPLIT_ONLY_CATALOG = {'rts_qtp'}
 _SPLIT_ONLY_LEGACY = {'rts_qtp_distribution'}
 
 
-def load_disaster_data(disaster_type):
-    """加载灾害数据：旧 GeoJSON（data/raw）+ 新编目点位（data/processed）合并。
+def load_disaster_data(disaster_type, prefer_warehouse=True):
+    """加载灾害数据。
+
+    默认优先读 disaster_layer 成品表（ETL 已把新旧合并、归一化、面积、events
+    全部算好），命中即直接返回，运行时零合并零计算。
+
+    未命中或成品表缺失时回退原始路径：旧 GeoJSON（data/raw）+ 新编目点位
+    （data/processed）现场合并。ETL 生成成品层时必须传 prefer_warehouse=False，
+    否则会读到它自己要写的那张表，形成自引用。
 
     例外：热融滑塌按数据性质拆成「事件」与「分布」两个独立图层，
     分别只返回新编目点 / 旧分布面，不再混在同一份 FeatureCollection 里。
@@ -502,6 +623,12 @@ def load_disaster_data(disaster_type):
         if disaster_type not in valid_types:
             logger.error(f"无效的灾害类型: {disaster_type}")
             return None
+
+        # 成品层优先
+        if prefer_warehouse:
+            cached = load_layer_from_warehouse(disaster_type)
+            if cached is not None:
+                return cached
 
         filename = valid_types[disaster_type]
         legacy_src = _LEGACY_ALIAS.get(disaster_type, disaster_type)
@@ -546,11 +673,23 @@ def load_disaster_data(disaster_type):
 
 @disaster_bp.route('/api/disaster/<disaster_type>')
 def get_disaster_data(disaster_type):
-    """获取冰冻圈灾害数据"""
+    """获取冰冻圈灾害数据
+
+    2026-12-10：优先从 disaster_layer 成品层直接吐响应体。
+    库里存的就是已经序列化好的 FeatureCollection，省掉每次请求的
+    json.loads（跃动冰川 20.4 MB 要 1.2 s）与 json.dumps（1.5 s）。
+    """
     try:
         logger.info(f"获取灾害数据请求: {disaster_type}")
-        
-        # 加载灾害数据
+
+        payload = read_layer_payload(disaster_type)
+        if payload is not None:
+            body, count = payload
+            logger.info(f"成品层直出 {disaster_type}：{count} 个要素")
+            return current_app.response_class(
+                response=body, status=200, mimetype='application/json')
+
+        # 回退：原始路径现场加载 + 合并
         disaster_data = load_disaster_data(disaster_type)
         
         if disaster_data is None:
@@ -591,6 +730,10 @@ def get_disaster_types():
 
     2026-12-09：类型清单改为从 config.DISASTER_TYPES 动态生成。
     原先这里硬编码 10 类，按原始 Excel 细分新增 12 类后会漏报。
+
+    2026-12-10：计数优先从 disaster_layer 成品表一条 SQL 查出。
+    原先为统计数量要对 23 个图层逐个 load_disaster_data()，背后触达全量
+    34.9 MB；成品表缺失时仍回退逐层统计，行为不变。
     """
     descriptions = {
         'rainfall_floods': '由强降雨引发的洪水事件',
@@ -617,10 +760,14 @@ def get_disaster_types():
         'debris_flow': '泥石流事件',
         'glacier_collapse': '冰川体局部失稳滑塌',
     }
+    counts = warehouse_feature_counts()
     types = []
     for tid, _filename, name in DISASTER_TYPES:
-        data = load_disaster_data(tid)
-        count = len(data.get('features', [])) if data else 0
+        if counts is not None and tid in counts:
+            count = counts[tid]
+        else:
+            data = load_disaster_data(tid)
+            count = len(data.get('features', [])) if data else 0
         types.append({'id': tid, 'name': name, 'count': count,
                       'description': descriptions.get(tid, name)})
     return jsonify(types)

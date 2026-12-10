@@ -3,6 +3,7 @@ import os
 import logging
 import pandas as pd
 from modules.utils import get_project_root, load_json_cached
+from modules.asset_warehouse import read_asset
 
 # 设置日志
 logger = logging.getLogger(__name__)
@@ -50,7 +51,10 @@ def convert_gdp_value(value):
         return None
 
 def load_gdp_data():
-    """加载GDP数据"""
+    """加载GDP数据（成品层优先，回退读文件）"""
+    cached = read_asset('webgis_socioeconomic.db', 'gdp')
+    if cached is not None:
+        return cached
     try:
         project_root = get_project_root()
         
@@ -169,7 +173,10 @@ def load_gdp_data_from_geojson(geo_file_path):
         return generate_sample_gdp_data()
 
 def load_powerplant_data():
-    """加载能源站点数据"""
+    """加载能源站点数据（成品层优先，回退读文件）"""
+    cached = read_asset('webgis_socioeconomic.db', 'powerplant')
+    if cached is not None:
+        return cached
     try:
         project_root = get_project_root()
         
@@ -264,7 +271,10 @@ def generate_sample_powerplant_data():
     return sample_data
 
 def load_dam_data():
-    """加载水坝数据"""
+    """加载水坝数据（成品层优先，回退读文件）"""
+    cached = read_asset('webgis_socioeconomic.db', 'dam')
+    if cached is not None:
+        return cached
     try:
         project_root = get_project_root()
         
@@ -348,7 +358,10 @@ def generate_sample_dam_data():
     return sample_data
 
 def load_reservoir_data():
-    """加载水库数据"""
+    """加载水库数据（成品层优先，回退读文件）"""
+    cached = read_asset('webgis_socioeconomic.db', 'reservoir')
+    if cached is not None:
+        return cached
     try:
         project_root = get_project_root()
         

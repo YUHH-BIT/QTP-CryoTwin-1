@@ -23,6 +23,7 @@ import logging
 import os
 
 from flask import Blueprint, jsonify, request, current_app
+from modules.asset_warehouse import read_asset
 
 expert_bp = Blueprint('expert', __name__, url_prefix='/api/expert')
 logger = logging.getLogger(__name__)
@@ -80,7 +81,11 @@ def _summarize(e):
 @expert_bp.route('/profiles', methods=['GET'])
 def profiles():
     """专家名录列表。支持 ?field=领域筛选、?q=关键词搜索（含标签）。"""
-    experts = [ _summarize(e) for e in load_profiles() ]
+    cached = read_asset('webgis_expert.db', 'expert_profiles')
+    if cached is not None:
+        experts = list(cached.get('experts') or [])
+    else:
+        experts = [ _summarize(e) for e in load_profiles() ]
     field = (request.args.get('field') or '').strip()
     q = (request.args.get('q') or '').strip()
     if field:

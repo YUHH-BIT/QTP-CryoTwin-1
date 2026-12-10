@@ -4,6 +4,20 @@ import json
 import logging
 import time
 from modules.utils import get_project_root, load_json_cached
+from modules.asset_warehouse import read_asset
+
+
+def _warehouse_response(db, layer_id):
+    """成品层命中时直接把 JSON 字节吐给前端，跳过 jsonify 重序列化。
+
+    大图层（湖泊 49MB / 冰川 233MB）用 jsonify 每次要多花 10s+。
+    未命中返回 None，由调用方回退原文件逻辑。
+    """
+    body = read_asset(db, layer_id, as_bytes=True)
+    if body is None:
+        return None
+    return current_app.response_class(
+        response=body, status=200, mimetype='application/json')
 
 # 设置日志
 logger = logging.getLogger(__name__)
@@ -12,7 +26,10 @@ basin_bp = Blueprint('basin', __name__,
                      url_prefix='/api/basin')
 
 def load_basin_data():
-    """加载流域数据的公共函数"""
+    """加载流域数据的公共函数（成品层优先，回退读文件）"""
+    cached = read_asset('webgis_basin.db', 'basin_level1')
+    if cached is not None:
+        return cached
     try:
         project_root = get_project_root()
         geojson_path = os.path.join(project_root, 'data', 'raw',
@@ -228,6 +245,9 @@ def search_basin_by_name():
 
 @basin_bp.route('/river', methods=['GET'])
 def get_river_geojson():
+    hit = _warehouse_response('webgis_basin.db', 'river')
+    if hit is not None:
+        return hit
     # 回到后端上一级目录（即项目根目录）
     project_root = get_project_root()
     river_geojson_path = os.path.join(project_root, 'data',
@@ -242,6 +262,9 @@ def get_river_geojson():
 
 @basin_bp.route('/permafrost', methods=['GET'])
 def get_permafrost_geojson():
+    hit = _warehouse_response('webgis_cryosphere.db', 'permafrost')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         # 定义单个冻土文件路径
@@ -261,6 +284,10 @@ def get_permafrost_geojson():
 
 @basin_bp.route('/glaciers', methods=['GET'])
 def get_glaciers_geojson():
+    body = read_asset('webgis_cryosphere.db', 'glacier', as_bytes=True)
+    if body is not None:
+        return current_app.response_class(
+            response=body, status=200, mimetype='application/geo+json')
     try:
         # 构建冰川GeoJSON文件路径
         project_root = get_project_root()
@@ -277,6 +304,9 @@ def get_glaciers_geojson():
 
 @basin_bp.route('/cma', methods=['GET'])
 def get_cma_geojson():
+    hit = _warehouse_response('webgis_station.db', 'hydrology_station')
+    if hit is not None:
+        return hit
     # 回到后端上一级目录（即项目根目录）
     project_root = get_project_root()
     cma_geojson_path = os.path.join(project_root, 'data',
@@ -292,6 +322,9 @@ def get_cma_geojson():
 @basin_bp.route('/weather_station', methods=['GET'])
 def get_weather_station_geojson():
     """获取气象站点数据"""
+    hit = _warehouse_response('webgis_station.db', 'weather_station')
+    if hit is not None:
+        return hit
     try:
         # 构建气象站GeoJSON文件路径
         project_root = get_project_root()
@@ -313,6 +346,9 @@ def get_weather_station_geojson():
 @basin_bp.route('/railway', methods=['GET'])
 def get_railway_geojson():
     """获取主要铁路数据"""
+    hit = _warehouse_response('webgis_socioeconomic.db', 'railway')
+    if hit is not None:
+        return hit
     try:
         # 构建铁路GeoJSON文件路径
         project_root = get_project_root()
@@ -334,6 +370,9 @@ def get_railway_geojson():
 @basin_bp.route('/road', methods=['GET'])
 def get_road_geojson():
     """获取主要公路数据"""
+    hit = _warehouse_response('webgis_socioeconomic.db', 'road')
+    if hit is not None:
+        return hit
     try:
         # 构建公路GeoJSON文件路径
         project_root = get_project_root()
@@ -355,6 +394,9 @@ def get_road_geojson():
 @basin_bp.route('/settlement', methods=['GET'])
 def get_settlement_geojson():
     """获取县级居民地数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'settlement')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         settlement_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'settlement', 'XianCh_point.geojson')
@@ -375,6 +417,9 @@ def get_settlement_geojson():
 @basin_bp.route('/city_settlement', methods=['GET'])
 def get_city_settlement_geojson():
     """获取地市级居民地数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'city_settlement')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         city_settlement_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'settlement', 'res2_4m.geojson')
@@ -395,6 +440,9 @@ def get_city_settlement_geojson():
 @basin_bp.route('/capital_settlement', methods=['GET'])
 def get_capital_settlement_geojson():
     """获取首都和省级行政中心数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'capital_settlement')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         capital_settlement_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'settlement', 'res1_4m.geojson')
@@ -415,6 +463,9 @@ def get_capital_settlement_geojson():
 @basin_bp.route('/boundary_country', methods=['GET'])
 def get_boundary_country_geojson():
     """获取国界数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'boundary_country')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         boundary_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'boundary', 'bou1_4m.geojson')
@@ -435,6 +486,9 @@ def get_boundary_country_geojson():
 @basin_bp.route('/boundary_province', methods=['GET'])
 def get_boundary_province_geojson():
     """获取国界与省界数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'boundary_province')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         boundary_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'boundary', 'bou2_4m.geojson')
@@ -455,6 +509,9 @@ def get_boundary_province_geojson():
 @basin_bp.route('/boundary_city', methods=['GET'])
 def get_boundary_city_geojson():
     """获取地级行政界线数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'boundary_city')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         boundary_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'boundary', 'bou3_4m.geojson')
@@ -475,6 +532,9 @@ def get_boundary_city_geojson():
 @basin_bp.route('/boundary_county', methods=['GET'])
 def get_boundary_county_geojson():
     """获取县级行政界线数据"""
+    hit = _warehouse_response('webgis_boundary.db', 'boundary_county')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         boundary_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'boundary', 'bou4_4m.geojson')
@@ -495,6 +555,9 @@ def get_boundary_county_geojson():
 @basin_bp.route('/lake', methods=['GET'])
 def get_lake_geojson():
     """获取湖泊数据"""
+    hit = _warehouse_response('webgis_basin.db', 'lake')
+    if hit is not None:
+        return hit
     try:
         project_root = get_project_root()
         lake_geojson_path = os.path.join(project_root, 'data', 'raw', 'geo', 'hydrology', 'TP_China_Lake.geojson')
