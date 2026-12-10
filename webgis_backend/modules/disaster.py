@@ -422,7 +422,17 @@ _PAYLOAD_CACHE = {}
 
 
 def _db_path():
-    return os.path.join(get_project_root(), 'data', 'processed', 'db', 'disaster_catalog.db')
+    """成品层数据库路径：优先研究区筛选库，缺失时回退全量库。
+
+    2026-12-10 起前端默认读 disaster_catalog_qtp.db（青藏高原边界 + 100 km
+    缓冲筛选后，23 层共 8359 要素）；全量库 disaster_catalog.db 原样保留存档，
+    新库未生成或损坏时自动回退，系统不中断。
+    """
+    db_dir = os.path.join(get_project_root(), 'data', 'processed', 'db')
+    qtp = os.path.join(db_dir, 'disaster_catalog_qtp.db')
+    if os.path.exists(qtp) and os.path.getsize(qtp) > 0:
+        return qtp
+    return os.path.join(db_dir, 'disaster_catalog.db')
 
 
 def _open_db_ro(db_path):

@@ -72,7 +72,7 @@ const LAYER_STYLE = {
     'avalanche_hazard': { color: '#4191CF', shape: 'polygon' },
     'blizzard_hazard': { color: '#78A0BE', shape: 'polygon' },
     'glacier_surging': { color: '#00BFFF', shape: 'polygon' },
-    'rts_qtp_distribution': { color: '#96643C', shape: 'polygon' }
+    'rts_qtp_distribution': { color: '#5C4033', shape: 'polygon' }
 };
 
 // 旧图层的数据集来源（与 query.html 右侧栏 disaster-source-note 文案一致）。
@@ -109,7 +109,7 @@ const DATASET_KIND = {
     'blizzard_hazard': { title: '风吹雪分布', badge: '分布数据',
         span: '1982–1984', region: '横断山区', label: '详细信息' },
     'glacier_surging': { title: '跃动冰川编目', badge: '编目数据',
-        span: '1970 年以来–2023', region: '青藏高原', label: '详细信息' },
+        span: '1970–2023', region: '青藏高原', label: '详细信息' },
     'rts_qtp_distribution': { title: '热融滑塌分布', badge: '分布数据',
         span: '2018–2020', region: '青藏高原', label: '详细信息' }
 };
@@ -473,10 +473,53 @@ class DisasterLayerManager {
     }
 
     addClickInteraction(layer) {
+        // 选中态不能退回 ol.interaction.Select 的默认黄色圆点：那会让三角/六边形/方块
+        // 一点就变圆。这里直接复用图层常态样式的 image（形状、半径、配色都来自
+        // getLayerStyle → LAYER_STYLE），只把描边换成高亮色、略微放大。
+        const baseStyle = layer.getStyle();
+        const highlightStyle = (feature, resolution) => {
+            const base = typeof baseStyle === 'function'
+                ? baseStyle(feature, resolution) : baseStyle;
+            const one = Array.isArray(base) ? base[0] : base;
+            const gType = feature.getGeometry() && feature.getGeometry().getType();
+            const isPoint = gType === 'Point' || gType === 'MultiPoint';
+            // 面图层的 Style 上也挂着 image，但几何不是点，必须走面的描边高亮。
+            const image = isPoint && one && one.getImage ? one.getImage() : null;
+            const hiStroke = new ol.style.Stroke({ color: '#FFE066', width: 3 });
+
+            if (image) {
+                const fill = image.getFill();
+                const shared = {
+                    fill: fill ? new ol.style.Fill({ color: fill.getColor() }) : undefined,
+                    stroke: hiStroke
+                };
+                let hi = null;
+                if (image instanceof ol.style.Circle) {
+                    hi = new ol.style.Circle({ ...shared, radius: image.getRadius() + 2 });
+                } else if (image instanceof ol.style.RegularShape) {
+                    hi = new ol.style.RegularShape({
+                        ...shared,
+                        points: image.getPoints(),
+                        radius: image.getRadius() + 2,
+                        angle: image.getAngle()
+                    });
+                }
+                if (hi) return new ol.style.Style({ image: hi, zIndex: 10 });
+            }
+
+            // 面图层（分布/编目）：保持几何形状，仅高亮描边。
+            return new ol.style.Style({
+                stroke: hiStroke,
+                fill: new ol.style.Fill({ color: 'rgba(255, 224, 102, 0.18)' }),
+                zIndex: 10
+            });
+        };
+
         // 创建点击交互
         const selectInteraction = new ol.interaction.Select({
             layers: [layer],
-            condition: ol.events.condition.click
+            condition: ol.events.condition.click,
+            style: highlightStyle
         });
 
         selectInteraction.on('select', (e) => {
@@ -833,6 +876,49 @@ class DisasterLayerManager {
         return html;
     }
 
+    // 计算弹窗落点（地图容器像素坐标）。
+    // 规则：不再固定居中——每次点击都锚在被点要素旁，在左/右/上/下中选空间更充裕的
+    // 一侧摆放（留 GAP 余量），保证弹窗永不盖住要素。始终 clamp 在安全区内。
+    computePopupPixel(featurePx, popupElement) {
+        const size = window.map.getSize() || [window.map.getViewport().clientWidth, window.map.getViewport().clientHeight];
+        const [W, H] = size;
+        const margin = 16;   // 弹窗离地图容器边缘的最小留白
+        const GAP = 12;      // 要素与弹窗边缘的间距
+        const cx = W / 2, cy = H / 2;
+
+        // 弹窗实际尺寸（此时已插入 DOM，可量到真实高度）
+        const w = popupElement.offsetWidth || 321;
+        const h = popupElement.offsetHeight || 300;
+        const needW = w + GAP, needH = h + GAP;
+
+        let nx = cx, ny = cy;   // 要素坐标无效时的兜底：仍居中
+        if (featurePx && isFinite(featurePx[0]) && isFinite(featurePx[1])) {
+            const [fx, fy] = featurePx;
+            const spaceR = W - margin - fx;  // 要素右侧可用宽度
+            const spaceL = fx - margin;      // 要素左侧可用宽度
+            const spaceB = H - margin - fy;  // 要素下方可用高度
+            const spaceT = fy - margin;      // 要素上方可用高度
+
+            if (Math.max(spaceR, spaceL) >= needW) {
+                // 水平方向放得下：选空间更大的一侧（相等时优先右），弹窗垂直中心对齐要素
+                nx = spaceR >= spaceL ? fx + GAP + w / 2 : fx - GAP - w / 2;
+                ny = fy;
+            } else if (Math.max(spaceB, spaceT) >= needH) {
+                // 水平放不下（窗口太窄）：改走垂直方向，弹窗水平中心对齐要素
+                ny = spaceB >= spaceT ? fy + GAP + h / 2 : fy - GAP - h / 2;
+                nx = fx;
+            }
+            // 四个方向都装不下：保持居中兜底（极窄窗口）
+        }
+
+        // clamp 到安全区：弹窗整体留在地图容器内；容器比弹窗还小时退化为居中。
+        const minX = w / 2 + margin, maxX = W - w / 2 - margin;
+        const minY = h / 2 + margin, maxY = H - h / 2 - margin;
+        nx = maxX >= minX ? Math.min(Math.max(nx, minX), maxX) : cx;
+        ny = maxY >= minY ? Math.min(Math.max(ny, minY), maxY) : cy;
+        return [nx, ny];
+    }
+
     showPopup(coordinates, content) {
         // 移除现有弹窗
         if (this.popup) {
@@ -856,10 +942,12 @@ class DisasterLayerManager {
         });
 
         window.map.addOverlay(this.popup);
-        
-        // 设置弹窗位置为地图视图中心
-        const viewCenter = window.map.getView().getCenter();
-        this.popup.setPosition(viewCenter);
+
+        // 弹窗不再固定居中：每次点击都按被点要素的位置，锚定到它左/右/上/下
+        // 空间更充裕的一侧，保证不遮住要素（见 computePopupPixel）。位置每次都重算。
+        const featurePx = window.map.getPixelFromCoordinate(coordinates);
+        const popupPx = this.computePopupPixel(featurePx, popupElement);
+        this.popup.setPosition(window.map.getCoordinateFromPixel(popupPx));
 
         // 添加关闭按钮事件
         const closeBtn = popupElement.querySelector('.close-popup');

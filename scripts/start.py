@@ -64,7 +64,9 @@ def main():
     ap.add_argument('--host', default=None)
     ap.add_argument('--no-browser', action='store_true')
     ap.add_argument('--debug', action='store_true',
-                    help='开启 Flask 调试模式（默认关闭）')
+                    help='兼容旧用法：现在默认即为调试模式')
+    ap.add_argument('--no-debug', action='store_true',
+                    help='关闭调试模式（演示/交付用）')
     a = ap.parse_args()
 
     port = a.port or int(os.environ.get('PORT', '5000'))
@@ -131,10 +133,10 @@ def main():
     mpl = os.path.join(ROOT, '.runtime', 'mplconfig')
     os.makedirs(mpl, exist_ok=True)
     env['MPLCONFIGDIR'] = mpl
-    # 默认关掉调试模式：Flask 的 reloader 会启动两遍进程，
-    # 期间端口短暂不可连（演示时表现为"打不开页面"），且调试控制台对外暴露不安全。
-    # 需要调试时用 --debug。
-    env['FLASK_CONFIG'] = 'development' if a.debug else 'production'
+    # 2026-12-10 起默认开调试模式：改 .py 保存即生效，不用手动重启。
+    # reloader 是双进程、冷启动约 1 分钟，期间端口短暂不可连；演示/交付前
+    # 用 --no-debug 关掉（调试控制台对外暴露不安全）。
+    env['FLASK_CONFIG'] = 'production' if a.no_debug else 'development'
 
     print()
     print('  启动中 → %s' % url)

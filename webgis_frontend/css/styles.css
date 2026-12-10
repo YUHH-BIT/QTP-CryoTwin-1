@@ -3031,8 +3031,10 @@ position: absolute;
   border: 1px solid var(--rhs-line-2, var(--border-color));
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   padding: 0;
-  width: 320px;
-  max-width: min(320px, 92vw);
+  /* 321px：内容区 = 321 - 2×14(padding) - 2×1(border) = 293，
+     正好放下三个分布胶囊 91+101+91 + 2×5(gap) = 293，避免"区域"被差 1px 挤到第二行。 */
+  width: 321px;
+  max-width: min(321px, 92vw);
   max-height: min(76vh, 690px);
   display: flex;
   flex-direction: column;
