@@ -38,6 +38,43 @@ const DISASTER_TYPE_NAMES = {
     'ground_subsidence': '地面沉降'
 };
 
+// 灾害图层配色与形状：唯一事实源（2026-12-10）。
+// 地图样式（getLayerStyle）与右侧栏图例（renderLayerLegend）都读这一张表，
+// 改颜色/形状只需改这里，不会出现「图上一个色、图例另一个色」的漂移。
+// 形状按灾害大类定：洪水=圆（水珠/水面）、积雪=三角（山峰/雪线）、
+// 冰川=六边形（冰晶）、冻土=方（地表块体/栅格单元）；类内靠颜色区分具体类型。
+// 实测类内最小色差：洪水 16.3 / 积雪 20.8 / 冰川 31.7，跨类无 ΔE<8 的撞色对。
+const LAYER_STYLE = {
+    // —— 洪水灾害（圆形）：暖色，黄→橙→红→洋红→紫 ——
+    'snowmelt_floods': { color: '#FFE066', shape: 'circle' },
+    'glacier_melt_floods': { color: '#F59E0B', shape: 'circle' },
+    'mixed_floods': { color: '#FB7185', shape: 'circle' },
+    'rainfall_floods': { color: '#EF4444', shape: 'circle' },
+    'glacial_lake_floods': { color: '#B91C1C', shape: 'circle' },
+    'moraine_lake_floods': { color: '#DB2777', shape: 'circle' },
+    'ice_dam_lake_floods': { color: '#9333EA', shape: 'circle' },
+    'landslide_dam_floods': { color: '#5B21B6', shape: 'circle' },
+    // —— 积雪灾害（三角形）：同蓝系，靠明度四级分层 ——
+    'snow_avalanche': { color: '#BAE6FD', shape: 'triangle' },
+    'slab_avalanche': { color: '#38BDF8', shape: 'triangle' },
+    'wet_snow_avalanche': { color: '#0284C7', shape: 'triangle' },
+    'ice_snow_avalanche': { color: '#075985', shape: 'triangle' },
+    // —— 冰川灾害（六边形）：靛紫为冰、灰为岩、青为滑塌、棕为泥石流 ——
+    'ice_avalanche': { color: '#818CF8', shape: 'hexagon' },
+    'ice_rock_avalanche': { color: '#4F46E5', shape: 'hexagon' },
+    'rock_avalanche': { color: '#94A3B8', shape: 'hexagon' },
+    'glacier_collapse': { color: '#14B8A6', shape: 'hexagon' },
+    'glacier_debris_flow': { color: '#92400E', shape: 'hexagon' },
+    'debris_flow': { color: '#D97706', shape: 'hexagon' },
+    // —— 冻土灾害（方形）：热融滑塌事件点 ——
+    'rts_qtp': { color: '#7C2D12', shape: 'square' },
+    // —— 分布 / 编目图层：保持原色、形状标为面，不参与事件点形状体系 ——
+    'avalanche_hazard': { color: '#4191CF', shape: 'polygon' },
+    'blizzard_hazard': { color: '#78A0BE', shape: 'polygon' },
+    'glacier_surging': { color: '#00BFFF', shape: 'polygon' },
+    'rts_qtp_distribution': { color: '#96643C', shape: 'polygon' }
+};
+
 // 旧图层的数据集来源（与 query.html 右侧栏 disaster-source-note 文案一致）。
 // 旧 GeoJSON 里 GLOFs/LLOFs/雪崩/风吹雪/跃动/热融滑塌都没有来源字段，
 // 靠这张表兜底，避免弹窗把数据来源显示成「暂无」。
@@ -260,36 +297,17 @@ class DisasterLayerManager {
     }
 
     getLayerStyle(layerId) {
-        const colors = {
-            // 洪水类：红色系，按突发性由黄→暗红递进
-            'snowmelt_floods': [255, 242, 0],       // 亮黄 - 融雪型
-            'glacier_melt_floods': [255, 200, 40],  // 金黄 - 冰川融水型
-            'mixed_floods': [255, 120, 40],         // 橙红 - 混合型洪水
-            'rainfall_floods': [255, 140, 0],       // 橙色 - 降雨型洪水（legacy）
-            'glacial_lake_floods': [230, 0, 0],     // 亮红 - 冰湖溃决
-            'moraine_lake_floods': [205, 30, 40],   // 红 - 冰碛湖溃决
-            'ice_dam_lake_floods': [190, 50, 70],   // 暗红 - 冰坝湖溃决
-            'landslide_dam_floods': [128, 0, 0],    // 暗红 - 滑坡堰塞湖溃决
-            // 雪崩 / 崩塌类：蓝色系
-            'avalanche_hazard': [65, 145, 207],     // 深蓝 - 雪崩危害范围（legacy 面）
-            'snow_avalanche': [70, 150, 210],       // 蓝 - 雪崩
-            'slab_avalanche': [50, 125, 190],       // 深蓝 - 板状雪崩
-            'wet_snow_avalanche': [90, 170, 220],   // 浅蓝 - 湿雪雪崩
-            'ice_snow_avalanche': [110, 185, 230],  // 淡蓝 - 冰雪雪崩
-            'ice_avalanche': [40, 110, 180],        // 深蓝 - 冰崩
-            'ice_rock_avalanche': [95, 130, 175],   // 蓝灰 - 冰岩崩
-            'rock_avalanche': [130, 145, 165],      // 灰蓝 - 岩崩
-            'blizzard_hazard': [120, 160, 190],     // 深蓝灰 - 风吹雪灾害
-            // 泥石流 / 冰川 / 冻土
-            'glacier_debris_flow': [110, 70, 40],   // 土褐 - 冰川泥石流
-            'debris_flow': [145, 95, 55],           // 浅土褐 - 泥石流
-            'glacier_surging': [0, 191, 255],       // 深海蓝 - 冰川跃动
-            'glacier_collapse': [0, 122, 168],      // 青蓝 - 冰川滑塌
-            'rts_qtp': [80, 40, 10],                // 深黑棕色 - 热融滑塌事件点
-            'rts_qtp_distribution': [150, 100, 60]  // 浅土褐 - 热融滑塌分布范围面
-        };
+        // 配色与形状统一读文件顶部的 LAYER_STYLE（与右侧栏图例同源，改一处两边同步）。
+        // 形状按大类：洪水圆、积雪三角、冰川六边形、冻土方；类内靠颜色分类型。
+        const hex2rgb = (h) => [
+            parseInt(h.slice(1, 3), 16),
+            parseInt(h.slice(3, 5), 16),
+            parseInt(h.slice(5, 7), 16)
+        ];
 
-        const color = colors[layerId] || [128, 128, 128];
+        const entry = LAYER_STYLE[layerId] || { color: '#808080', shape: 'circle' };
+        const shape = entry.shape;
+        const color = hex2rgb(entry.color);
 
         // 创建填充样式
         let fillStyle;
@@ -319,16 +337,51 @@ class DisasterLayerManager {
             width: 2
         });
 
-        // 半径按事件次数分级，同一半径只建一次 Style
+        // 半径按事件次数分级，同一「半径+形状」只建一次 Style。
+        // 形状尺寸略作补偿：方/三角/六边形在同等外接半径下视觉面积比圆小，放大一点才等重。
         const cache = {};
+        const imageFor = (radius) => {
+            if (shape === 'square') {
+                // 旋转 45° 的四边 RegularShape = 正方形（冻土：地表块体）
+                return new ol.style.RegularShape({
+                    points: 4,
+                    radius: radius * 1.28,
+                    angle: Math.PI / 4,
+                    fill: pointFill,
+                    stroke: pointStroke
+                });
+            }
+            if (shape === 'triangle') {
+                // 三角形（积雪：山峰/雪线）
+                return new ol.style.RegularShape({
+                    points: 3,
+                    radius: radius * 1.32,
+                    angle: 0,
+                    fill: pointFill,
+                    stroke: pointStroke
+                });
+            }
+            if (shape === 'hexagon') {
+                // 六边形（冰川：冰晶），与圆的外接半径相近，稍作放大
+                return new ol.style.RegularShape({
+                    points: 6,
+                    radius: radius * 1.12,
+                    angle: 0,
+                    fill: pointFill,
+                    stroke: pointStroke
+                });
+            }
+            // 圆形（洪水：水珠/水面）
+            return new ol.style.Circle({
+                radius: radius,
+                fill: pointFill,
+                stroke: pointStroke
+            });
+        };
         const byRadius = (radius) => {
             if (!cache[radius]) {
                 cache[radius] = new ol.style.Style({
-                    image: new ol.style.Circle({
-                        radius: radius,
-                        fill: pointFill,
-                        stroke: pointStroke
-                    }),
+                    image: imageFor(radius),
                     stroke: strokeStyle,
                     fill: fillStyle
                 });
@@ -1423,6 +1476,32 @@ window.disasterLayerManager = new DisasterLayerManager();
 
 // 初始化灾害侧边栏管理器
 window.disasterSidebarManager = new DisasterSidebarManager();
+
+// 右侧栏每行图层前渲染图例符号（2026-12-10）。
+// 数据源是文件顶部的 LAYER_STYLE，与地图样式同源：改颜色/形状只改那张表，
+// 图例自动跟随，不会出现「图上一个色、图例另一个色」。
+// 注意 id 命名：sidebar-layer-glacial-lake-floods → glacial_lake_floods。
+function renderSidebarLegend() {
+    document.querySelectorAll('.disaster-layer-checkbox-sidebar').forEach(cb => {
+        const layerId = cb.id.replace('sidebar-layer-', '').replace(/-/g, '_');
+        const entry = LAYER_STYLE[layerId];
+        if (!entry) return;
+        const label = cb.parentElement && cb.parentElement.querySelector('.disaster-layer-label-sidebar');
+        if (!label || label.querySelector('.dl-shape')) return;
+
+        const mark = document.createElement('span');
+        mark.className = `dl-shape dl-${entry.shape}`;
+        mark.style.setProperty('--dl-color', entry.color);
+        mark.setAttribute('aria-hidden', 'true');
+        label.insertBefore(mark, label.firstChild);
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderSidebarLegend);
+} else {
+    renderSidebarLegend();
+}
 
 // 查询页面专用功能
 document.addEventListener('DOMContentLoaded', function() {

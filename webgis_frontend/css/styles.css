@@ -1751,6 +1751,53 @@ position: absolute;
   background: rgba(59, 130, 246, 0.08);
 }
 
+/* 侧栏每行图层的图例符号（2026-12-10）：颜色与形状由 query.js 的 LAYER_STYLE 注入，
+   CSS 只负责画形状。形状语义：圆=洪水、三角=积雪、六边形=冰川、方=冻土、
+   空心方框=分布/编目面。 */
+.disaster-layer-label-sidebar .dl-shape {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  background: var(--dl-color);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+
+.disaster-layer-label-sidebar .dl-circle {
+  border-radius: 50%;
+}
+
+.disaster-layer-label-sidebar .dl-square {
+  border-radius: 2px;
+}
+
+/* 六边形在 12px 下轮廓偏小，放大 1px 让冰晶形状看得出来 */
+.disaster-layer-label-sidebar .dl-hexagon {
+  width: 14px;
+  height: 13px;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.disaster-layer-label-sidebar .dl-triangle {
+  width: 0;
+  height: 0;
+  background: none;
+  box-shadow: none;
+  border-left: 6.5px solid transparent;
+  border-right: 6.5px solid transparent;
+  border-bottom: 11px solid var(--dl-color);
+  filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.85));
+}
+
+/* 分布/编目是面数据：用空心方框表示「范围」，与实心事件点区分 */
+.disaster-layer-label-sidebar .dl-polygon {
+  width: 13px;
+  height: 11px;
+  background: none;
+  box-shadow: none;
+  border: 2px solid var(--dl-color);
+  border-radius: 1px;
+}
+
 .disaster-layer-name {
   flex: 1;
   white-space: nowrap;
