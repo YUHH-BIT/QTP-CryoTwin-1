@@ -35,19 +35,22 @@
   --warning-color: #fbbf24;
 
   /* 布局 */
-  --nav-height: 62px; /* 单行导航栏总高（系统名 + 模块按钮 + 搜索框同一行） */
+  --nav-height: 54px; /* 单行导航栏总高（系统名 + 模块按钮 + 搜索框同一行） */
   --panel-width: 360px;
   --map-height: calc(100vh - var(--nav-height));
 
-  /* ---------- 玻璃表面透明度体系（2026-12-11） ----------
-     按「离地图内容越近越通透、越要承载密集文字越实」取值：
-       控件 0.55（搜索 / 登录） → 侧栏 0.84 → 顶栏 0.88 → 弹窗 0.90 → 菜单 0.95（下拉）
-     面板统一 18px 背景模糊、弹窗 20px，保证叠在卫星影像上文字仍可读。 */
-  --glass-panel: rgba(15, 26, 44, 0.84);
+  /* ---------- 玻璃表面样式（2026-12-11） ----------
+     导航栏（顶栏）0.68；下拉菜单需要看清，单独做实到 0.92；
+     其他（左右侧栏 / 弹窗 / 用户菜单）0.72；控件（搜索 / 登录）0.55。
+     统一 18px 背景模糊 + 140% 饱和。 */
+  --glass-menu: rgba(17, 26, 42, 0.92);
+  --glass-panel: rgba(15, 26, 44, 0.72);
+  /* 玻璃面板内部的卡片/控件：用更淡的一层底，既能区分层次又不挡掉面板的通透感 */
+  --glass-inset: rgba(15, 26, 44, 0.35);
   --glass-panel-blur: 18px;
   --glass-panel-saturate: 140%;
-  --glass-modal: rgba(15, 26, 44, 0.90);
-  --glass-modal-blur: 20px;
+  --glass-modal: rgba(15, 26, 44, 0.62);
+  --glass-modal-blur: 18px;
 
   /* 灾害弹窗折叠分区：统一间距与命中热区（2026-12-09 popup48） */
   --pop-pad-x: 14px;
@@ -307,14 +310,14 @@ body {
   color: var(--ice);
 }
 
-/* 下拉面板 —— 与右侧搜索胶囊同一材质：深色玻璃 + 1px 描边 + 内高光。
+/* 下拉面板 —— 顶栏的延伸，但菜单需要逐项看清，底色做实到 0.92（--glass-menu）。
    原样式有三个毛病：① 顶部小箭头写死 left:22px，和触发项对不齐、描边还在拐角处留缺口；
    ② 悬停时 padding-left 从 14 跳到 20，文字整体右移像在抖；③ 悬停是横向渐变、选中是左侧粗条，
    两套语言互相打架。这里统一成「淡填充 + 左侧细指示条」。 */
 .dropdown-menu {
   display: none;
   position: absolute;
-  top: calc(100% + 9px);
+  top: calc(100% + 7px);
   left: -2px; /* 抵消触发项 1px 边框 + 12px 内边距与面板 11px 内边距的差，让首项文字与按钮文字左对齐 */
   /* 宽度逐个贴合各自最长的一项（不设大 min-width，否则会被统一撑宽：
      min-width 作用在内容盒上，会把 4 字菜单也撑到和 8 字菜单一样宽）；
@@ -322,15 +325,15 @@ body {
   width: max-content;
   min-width: 92px;
   max-width: 260px;
-  background: rgba(17, 26, 42, 0.95);
+  background: var(--glass-menu);
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 12px;
   box-shadow:
     0 18px 44px rgba(2, 6, 23, 0.55),
     0 4px 12px rgba(2, 6, 23, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(16px) saturate(140%);
-  padding: 4px;
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
+  padding: 3px;
   z-index: 1000;
   /* 项数多（系统管理 8 项）或窗口矮时内部滚动，避免菜单顶到屏幕外 */
   max-height: min(70vh, 460px);
@@ -366,13 +369,13 @@ body {
 .dropdown-item {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
+  padding: 5px 12px;
   border-radius: 8px;
   color: #b6c4d8;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.3;
   position: relative;
   white-space: nowrap;
   transition:
@@ -477,7 +480,7 @@ body {
 /* 图例容器样式 */
 .legend-container {
   padding: 16px;
-  background: var(--sidebar-bg);
+  background: var(--glass-inset);
   border-radius: 8px;
   margin-bottom: 12px;
   border: 1px solid var(--sidebar-border);
@@ -677,10 +680,10 @@ body {
 .legend-container {
   margin-bottom: 24px;
   padding: 16px;
-  background: var(--card-bg);
-  border: 1px solid var(--sidebar-border);
+  background: var(--glass-inset);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
 }
 
 .legend-container h3 {
@@ -901,7 +904,7 @@ position: absolute;
   width: 320px;
   max-height: calc(100vh - var(--nav-height) - 32px);
   background: var(--glass-panel);
-  border: 1px solid rgba(125, 211, 252, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
   z-index: 25;
   padding: 14px 16px 16px;
@@ -966,7 +969,7 @@ position: absolute;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(125, 211, 252, 0.25);
+  border: 1px solid rgba(148, 163, 184, 0.18);
   background: var(--glass-panel);
   backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   color: #7dd3fc;
@@ -980,7 +983,7 @@ position: absolute;
   transition: all 0.2s ease;
 }
 .sidepanel-toggle:hover {
-  border-color: var(--primary);
+  border-color: rgba(148, 163, 184, 0.34);
   color: #fff;
   transform: translateY(-1px);
 }
@@ -1124,7 +1127,7 @@ position: absolute;
 
 .alert-category-sidebar {
   margin-bottom: 20px;
-  background: var(--card-bg);
+  background: var(--glass-inset);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
@@ -1412,7 +1415,7 @@ position: absolute;
 
 /* 统计卡片 */
 .stat-card {
-  background: var(--card-bg);
+  background: var(--glass-inset);
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 20px;
@@ -1714,7 +1717,7 @@ position: absolute;
 
 .disaster-category-sidebar {
   margin-bottom: 20px;
-  background: var(--card-bg);
+  background: var(--glass-inset);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
@@ -1967,8 +1970,8 @@ position: absolute;
 .sidepanel .mode-switch button {
   flex: 1;
   padding: 8px 0;
-  border: 1px solid var(--border-color);
-  background: var(--card-bg);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(148, 163, 184, 0.08);
   color: var(--text-secondary);
   font-size: 14px;
   border-radius: 8px;
@@ -1976,6 +1979,7 @@ position: absolute;
   transition: all 0.2s;
   position: relative;
   overflow: hidden;
+  backdrop-filter: blur(8px);
 }
 
 .sidepanel .mode-switch button:before {
@@ -1994,10 +1998,11 @@ position: absolute;
 }
 
 .sidepanel .mode-switch button.active {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
-  box-shadow: 0 0 8px var(--primary-glow);
+  /* 液态玻璃：淡色底 + 中性描边 + 冰蓝文字，不再用实心蓝块和外发光 */
+  background: rgba(59, 130, 246, 0.18);
+  color: #dbeafe;
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: none;
 }
 
 .sidepanel .layer-switch {
@@ -2055,7 +2060,7 @@ position: absolute;
 
 /* 天气组件样式 */
 .weather-widget {
-  background-color: var(--card-bg);
+  background-color: var(--glass-inset);
   overflow-y: auto;
   max-height: 390px;
   border-radius: 8px;
@@ -2517,7 +2522,8 @@ position: absolute;
   top: 72px;
   left: 38px;
   z-index: 30;
-  background: rgba(30, 41, 59, 0.96);
+  background: var(--glass-panel);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0,0,0,0.3);
   padding: 8px 18px 8px 14px;
@@ -2527,13 +2533,13 @@ position: absolute;
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid var(--border-color);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   transition: all 0.2s;
 }
 
 .basemap-switch:hover {
   box-shadow: 0 4px 15px rgba(0,0,0,0.4);
-  border-color: rgba(14, 165, 233, 0.3);
+  border-color: rgba(148, 163, 184, 0.34);
 }
 
 .basemap-switch label {
@@ -2753,7 +2759,7 @@ position: absolute;
   overflow-y: auto;
   max-height: 420px;
   padding: 15px;
-  background-color: var(--card-bg);
+  background-color: var(--glass-inset);
   border: 1px solid var(--border-color);
   box-sizing: border-box;
   font-family: "Microsoft Yahei", sans-serif;
@@ -2941,7 +2947,7 @@ position: absolute;
 
 /* ==== alert-widget 样式统一 ==== */
 .sidepanel .alert-widget {
-  background-color: var(--card-bg);
+  background-color: var(--glass-inset);
   overflow-y: auto;
   border-radius: 8px;
   border: 1px solid var(--border-color);
@@ -3054,7 +3060,10 @@ position: absolute;
    全部选择器加 .disaster-popup 前缀，避免与文件中已有的 .popup-header /
    .disaster-popup p 等旧规则互相覆盖。 */
 .disaster-popup-container {
-  background-color: var(--card-bg);
+  /* 地图弹窗直接叠在影像上、没有遮罩压暗，用 0.72 保证小字可读；
+     其他带遮罩的弹窗用 0.62（--glass-modal）更透。 */
+  background-color: var(--glass-panel, rgba(15, 26, 44, 0.72));
+  backdrop-filter: blur(var(--glass-panel-blur, 18px)) saturate(140%);
   border-radius: 10px;
   /* 与右侧栏同一档线色：内容整体用 1px 框框住（原为 0.18 透明度，几乎看不见） */
   border: 1px solid var(--rhs-line-2, var(--border-color));
@@ -3073,7 +3082,7 @@ position: absolute;
 }
 
 .disaster-popup-container:hover {
-  border-color: rgba(14, 165, 233, 0.35);
+  border-color: rgba(148, 163, 184, 0.34);
 }
 
 .disaster-popup {
@@ -3098,7 +3107,9 @@ position: absolute;
   margin: 0;
   /* 标题下加一条 1px 线（右侧栏抽屉头部同款：留白 9px + 下边框） */
   padding: 12px 14px 9px;
-  background: var(--card-bg);
+  /* 与浮窗正文完全同一块玻璃：不再额外加深，滚动内容靠自身模糊隔开 */
+  background: transparent;
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 .disaster-popup .popup-header h3 {
@@ -3760,14 +3771,15 @@ position: absolute;
   margin-bottom: 8px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
-  background: var(--sidebar-bg);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  /* 与其余四页的侧栏卡片同一层液态玻璃，不再是「透明框」 */
+  background: rgba(148, 163, 184, 0.10);
   transition: all 0.3s ease;
 }
 
 .category:hover {
-  border-color: var(--primary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-color: rgba(148, 163, 184, 0.30);
+  background: rgba(148, 163, 184, 0.05);
 }
 
 .category-header {
@@ -3777,20 +3789,20 @@ position: absolute;
   padding: 12px 16px;
   cursor: pointer;
   transition: all 0.3s ease;
-  background: var(--card-bg);
+  background: transparent;
   border-bottom: 1px solid transparent;
   user-select: none;
 }
 
 .category-header:hover {
-  background: var(--card-hover);
+  background: rgba(148, 163, 184, 0.10);
 }
 
 .category-header.active {
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  background: rgba(59, 130, 246, 0.18);
   color: #fff;
-  border-bottom-color: rgba(255, 255, 255, 0.18);
-  box-shadow: inset 0 -2px 0 var(--ice-glow);
+  border-bottom-color: rgba(148, 163, 184, 0.14);
+  box-shadow: none;
 }
 
 .category-header .toggle-icon {
@@ -3820,7 +3832,7 @@ position: absolute;
   max-height: 0;
   overflow: hidden;
   transition: max-height 0.3s ease;
-  background: var(--sidebar-bg);
+  background: transparent;
 }
 
 .category-content.expanded {
@@ -3837,7 +3849,7 @@ position: absolute;
 }
 
 .layer-item:hover {
-  background: var(--card-hover);
+  background: rgba(148, 163, 184, 0.10);
   transform: translateX(2px);
 }
 
@@ -3889,8 +3901,8 @@ position: absolute;
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(8px);
+  background: rgba(2, 6, 23, 0.35);
+  backdrop-filter: blur(12px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -4110,7 +4122,7 @@ position: absolute;
 
 .simulate-category-sidebar {
   margin-bottom: 20px;
-  background: var(--card-bg);
+  background: var(--glass-inset);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
@@ -4645,8 +4657,8 @@ position: absolute;
   height: auto; /* 覆盖固定高度：自适应剩余空间 */
   overflow-y: auto;
   padding: 12px;
-  background: rgba(10, 20, 36, 0.55);
-  border: 1px solid rgba(58, 74, 102, 0.5);
+  background: rgba(148, 163, 184, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 10px;
   margin-bottom: 12px;
   display: flex;
@@ -4743,16 +4755,17 @@ position: absolute;
 }
 
 .llm-msg-user .llm-msg-body {
-  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-  color: #fff;
+  background: rgba(59, 130, 246, 0.18);
+  color: #e6edf7;
+  border: 1px solid rgba(148, 163, 184, 0.22);
   border-top-right-radius: 3px;
-  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+  box-shadow: none;
 }
 
 .llm-msg-assistant .llm-msg-body {
-  background: linear-gradient(180deg, rgba(27, 40, 64, 0.9), rgba(19, 31, 51, 0.92));
+  background: rgba(148, 163, 184, 0.10);
   color: var(--text-primary);
-  border-color: rgba(58, 74, 102, 0.6);
+  border-color: rgba(148, 163, 184, 0.16);
   border-top-left-radius: 3px;
 }
 
@@ -4932,8 +4945,8 @@ position: absolute;
   display: flex;
   gap: 8px;
   padding: 8px;
-  background: rgba(10, 20, 36, 0.7);
-  border: 1px solid rgba(58, 74, 102, 0.6);
+  background: rgba(148, 163, 184, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 10px;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
   flex-shrink: 0; /* 输入框不被压缩，始终完整可见 */
@@ -5521,8 +5534,8 @@ position: absolute;
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: rgba(16, 26, 44, 0.98);
-  border: 1px solid var(--border-color);
+  background: var(--glass-menu);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   z-index: 50;
@@ -5914,7 +5927,8 @@ body.rhs-v2 {
   --rhs-panel-w: 320px;    /* 右侧抽屉实际宽度，由 rhs-tabs.js 按内容测量后覆盖 */
   --rhs-gap: 12px;
   --rhs-surface: rgba(19, 31, 51, .92);
-  --rhs-card: rgba(27, 40, 64, .58);
+  /* 侧栏内层卡片：液态玻璃（淡淡一层提亮 + 细边），不再用深蓝实底压成「黑底」 */
+  --rhs-card: rgba(148, 163, 184, .10);
   --rhs-line: #22344e;
   --rhs-line-2: #2f4564;
   --rhs-ink: #e6edf7;
@@ -5987,12 +6001,16 @@ body.rhs-v2 .alert-sidebar {
   min-width: 296px;
   max-width: min(340px, 44vw);
 }
+/* 过程模拟 / 风险评估 的子模块按钮：不再画容器底部横线，避免按钮下方残留一条线 */
+body.rhs-v2 .simulate-sidebar .flood-submodule-tabs,
+body.rhs-v2 .alert-sidebar .flood-submodule-tabs {
+  border-bottom: 0;
+  margin-bottom: 12px;
+}
 body.rhs-v2 .alert-sidebar .flood-submodule-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  border-bottom: 0;
-  margin-bottom: 12px;
 }
 body.rhs-v2 .disaster-sidebar.active,
 body.rhs-v2 .simulate-sidebar.active,
@@ -6088,7 +6106,7 @@ body.rhs-v2 .alert-layer-item-sidebar,
 body.rhs-v2 .disaster-layer-item-sidebar {
   display: flex; align-items: center; gap: 8px;
   margin: 0 0 5px; padding: 6px 8px;
-  background: rgba(27, 40, 64, .5);
+  background: rgba(148, 163, 184, .07);
   border: 1px solid transparent; border-radius: 7px;
   transition: border-color .15s, background .15s;
 }
@@ -6154,14 +6172,14 @@ body.rhs-v2 .simulate-category-sidebar-content > input[type="date"],
 body.rhs-v2 .simulate-category-sidebar-content > input[type="text"] {
   width: 100%; box-sizing: border-box;
   padding: 6px 8px; margin: 0 0 9px;
-  background: rgba(10, 20, 36, .7); border: 1px solid var(--rhs-line-2);
+  background: rgba(148, 163, 184, .08); border: 1px solid rgba(148, 163, 184, .18);
   border-radius: 6px; color: var(--rhs-ink); font-size: 11px; color-scheme: dark;
 }
 body.rhs-v2 .flood-submodule-tabs .tab-btn,
 body.rhs-v2 .weight-method-opt,
 body.rhs-v2 .decision-chip {
   padding: 5px 8px; border-radius: 6px;
-  border: 1px solid var(--rhs-line-2); background: rgba(27, 40, 64, .6);
+  border: 1px solid rgba(148, 163, 184, .16); background: rgba(148, 163, 184, .08);
   color: var(--rhs-ink); font-size: 11px; font-weight: 400;
   transition: border-color .15s, color .15s, background .15s;
 }
@@ -6181,7 +6199,7 @@ body.rhs-v2 .decision-sidebar .btn {
   padding: 7px 10px; border-radius: 6px; font-size: 11px;
 }
 body.rhs-v2 #simulate-results thead,
-body.rhs-v2 #flood-results thead { background: rgba(27, 40, 64, .9) !important; }
+body.rhs-v2 #flood-results thead { background: rgba(148, 163, 184, .10) !important; }
 body.rhs-v2 #no-result-tip,
 body.rhs-v2 #no-flood-result-tip { color: var(--rhs-ink-2) !important; }
 body.rhs-v2 .decision-content-note {
@@ -6200,12 +6218,11 @@ body.rhs-v2 .rhs-tab {
   display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 8px;
   border: 0; border-radius: 10px 0 0 10px;
-  background: linear-gradient(180deg, rgba(25, 39, 62, .9) 0%, rgba(15, 25, 43, .88) 100%);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: linear-gradient(180deg, rgba(23, 37, 60, .62) 0%, rgba(15, 26, 44, .58) 100%);
+  backdrop-filter: blur(18px) saturate(140%);
   color: var(--mod);
-  /* 左侧一条模块色内高光 + 顶部一道白色微光，代替外框线 */
+  /* 只保留外层投影与顶部微光，不再用模块色描边包一圈 */
   box-shadow:
-    inset 1px 0 0 var(--mod-line),
     inset 0 1px 0 rgba(255, 255, 255, .06),
     0 6px 20px rgba(0, 0, 0, .4);
   cursor: pointer; outline: none;
@@ -6231,7 +6248,6 @@ body.rhs-v2 .rhs-tab:hover {
   transform: translate(-3px, -50%);
   color: #fff;
   box-shadow:
-    inset 1px 0 0 var(--mod),
     inset 0 1px 0 rgba(255, 255, 255, .08),
     0 8px 24px rgba(0, 0, 0, .48);
 }
@@ -6350,9 +6366,11 @@ body.rhs-v2 .sidepanel .layer-item label {
 body.rhs-v2 .sidepanel .layer-item:hover { transform: none; background: var(--mod-soft); }
 body.rhs-v2 .sidepanel .mode-switch button {
   padding: 5px 8px; font-size: 11px; border-radius: 6px;
-  border: 1px solid var(--rhs-line-2); background: rgba(27, 40, 64, .6);
-  /* 未选中态提亮到近白（2026-11-27 18:22 用户反馈太浅） */
+  /* 液态玻璃：与首页同一套淡底 + 中性细边，未选中态用近白字保证可读 */
+  border: 1px solid rgba(148, 163, 184, .16);
+  background: rgba(148, 163, 184, .08);
   color: var(--rhs-ink);
+  backdrop-filter: blur(8px);
 }
 body.rhs-v2 .sidepanel .category-header .toggle-icon { color: var(--rhs-ink-2); }
 /* .sidepanel .mode-switch button.active 的模块色由下方合并规则统一接管 */
@@ -6374,7 +6392,8 @@ body.rhs-v2 .alert-sidebar h3,
 body.rhs-v2 .decision-sidebar h3 {
   margin: 0 0 8px; padding: 0 0 6px; display: block;
   font-size: 12px; font-weight: 500; line-height: 1.4;
-  color: var(--rhs-ink);
+  /* 分区标题与字段 label 同色（模块提亮色），避免同一个面板里出现两种标题颜色 */
+  color: var(--mod-ink);
   border-bottom: 1px solid var(--rhs-line);
 }
 /* ID 选择器优先级高于上面的类规则，需单独拉回「模拟结果」等 18px 蓝色标题 */
@@ -6402,11 +6421,11 @@ body.rhs-v2 .alert-weight-badge {
 }
 /* 权重面板的容器与分组卡片，从旧深色值拉回侧栏统一的卡片口径 */
 body.rhs-v2 .alert-weight-method {
-  background: rgba(27, 40, 64, .5);
+  background: rgba(148, 163, 184, .07);
   border: 1px solid var(--rhs-line-2); border-radius: 8px;
 }
 body.rhs-v2 .alert-weight-group {
-  background: rgba(27, 40, 64, .5);
+  background: rgba(148, 163, 184, .07);
   border: 1px solid var(--rhs-line); border-radius: 8px;
 }
 body.rhs-v2 .alert-weight-hint { border-left-width: 1px; border-radius: 4px; }
@@ -6415,12 +6434,13 @@ body.rhs-v2 .alert-weight-toggle input { accent-color: var(--mod); }
 body.rhs-v2 .alert-weight-sum b { color: var(--mod-ink); }
 body.rhs-v2 .alert-weight-entropy-note p { border-left-color: var(--mod-line); }
 body.rhs-v2 .alert-weight-group .btn-small {
-  background: var(--mod-deep); color: #fff;
+  background: rgba(148, 163, 184, .10); color: var(--mod-ink);
+  border: 1px solid rgba(148, 163, 184, .22);
 }
 body.rhs-v2 .alert-weight-group .btn-small:hover {
-  background: var(--mod-deep);
-  filter: brightness(1.1);
-  box-shadow: 0 4px 12px var(--mod-line);
+  background: var(--mod-soft);
+  filter: none;
+  border-color: var(--mod-line);
 }
 body.rhs-v2 .alert-weight-toggle {
   font-size: 11px; font-weight: 400; color: var(--rhs-ink-2);
@@ -6449,23 +6469,42 @@ body.rhs-v2 .alert-weight-group .btn-small {
    主按钮取比主题色深一档的版本，保证白字对比度。
    ---------- */
 body.rhs-v2 .simulate-sidebar .flood-submodule-tabs .tab-btn.active,
-body.rhs-v2 .alert-sidebar .flood-submodule-tabs .tab-btn.active,
+body.rhs-v2 .alert-sidebar .flood-submodule-tabs .tab-btn.active {
+  /* 选中 tab：淡模块色底 + 模块色文字，去掉底部那条彩色亮线 */
+  background: var(--mod-soft);
+  color: var(--mod-ink);
+  border-color: rgba(148, 163, 184, .22);
+  box-shadow: none;
+}
 body.rhs-v2 .alert-sidebar .weight-method-opt.active,
 body.rhs-v2 .sidepanel .mode-switch button.active {
-  background: var(--mod-deep); border-color: var(--mod-deep); color: #fff;
+  /* 选中分段：淡模块色底 + 模块色文字 + 中性细边 */
+  background: var(--mod-soft);
+  color: var(--mod-ink);
+  border-color: rgba(148, 163, 184, .22);
+  box-shadow: none;
 }
 /* Bootstrap 5 的 .btn-primary 走 --bs-btn-* 变量，覆盖变量即可连 hover / active 一起生效 */
 body.rhs-v2 .simulate-sidebar .btn-primary,
 body.rhs-v2 .alert-sidebar .btn-primary {
-  --bs-btn-bg: var(--mod-deep); --bs-btn-border-color: var(--mod-deep);
-  --bs-btn-hover-bg: var(--mod-deep); --bs-btn-hover-border-color: var(--mod-deep);
+  /* 主操作按钮也走液态玻璃：淡模块色底 + 模块色文字 + 中性细边，不再整块实色 */
+  --bs-btn-color: var(--mod-ink);
+  --bs-btn-bg: rgba(148, 163, 184, .10);
+  --bs-btn-border-color: rgba(148, 163, 184, .22);
   --bs-btn-hover-color: #fff;
-  --bs-btn-active-bg: var(--mod-deep); --bs-btn-active-border-color: var(--mod-deep);
-  --bs-btn-disabled-bg: var(--mod-deep); --bs-btn-disabled-border-color: var(--mod-deep);
+  --bs-btn-hover-bg: var(--mod-soft);
+  --bs-btn-hover-border-color: var(--mod-line);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--mod-soft);
+  --bs-btn-active-border-color: var(--mod-line);
+  --bs-btn-disabled-color: var(--rhs-ink-3);
+  --bs-btn-disabled-bg: rgba(148, 163, 184, .05);
+  --bs-btn-disabled-border-color: rgba(148, 163, 184, .12);
+  backdrop-filter: blur(8px);
 }
-/* 悬停靠亮度微降，无需再定义第二档颜色 */
+/* 悬停靠淡底加深，不再用亮度滤镜压暗实色 */
 body.rhs-v2 .simulate-sidebar .btn-primary:hover,
-body.rhs-v2 .alert-sidebar .btn-primary:hover { filter: brightness(.9); }
+body.rhs-v2 .alert-sidebar .btn-primary:hover { filter: none; }
 
 /* 洪水过程模拟的三个子模块（径流 / 洪水识别 / 淹没）内容包在
    .flood-submodule-content 里，不是 .simulate-category-sidebar-content 的直接子元素，
@@ -6480,7 +6519,7 @@ body.rhs-v2 .flood-submodule-content input[type="date"],
 body.rhs-v2 .flood-submodule-content input[type="text"] {
   width: 100%; box-sizing: border-box;
   padding: 6px 8px; margin: 0 0 9px;
-  background: rgba(10, 20, 36, .7); border: 1px solid var(--rhs-line-2);
+  background: rgba(148, 163, 184, .08); border: 1px solid rgba(148, 163, 184, .18);
   border-radius: 6px; color: var(--rhs-ink); font-size: 11px; color-scheme: dark;
 }
 
@@ -6521,13 +6560,13 @@ body.rhs-v2 .simulate-category-sidebar .ts-wrapper .ts-control .item {
   /* 框内选中的流域 / 模型名保持白色，不参与模块染色（2026-11-27 18:20 用户要求） */
   font-size: 12px !important; line-height: 20px; color: var(--rhs-ink) !important;
 }
-/* 流域 / 模型选择框：边框与下拉选中项也取模块色（2026-11-27 18:15） */
+/* 流域 / 模型选择框：边框统一中性细边（不再用模块色描边） */
 body.rhs-v2 .alert-category-sidebar .ts-wrapper.single .ts-control,
 body.rhs-v2 .simulate-category-sidebar .ts-wrapper.single .ts-control,
 body.rhs-v2 .alert-category-sidebar-content > select,
 body.rhs-v2 .simulate-category-sidebar-content > select,
 body.rhs-v2 .flood-submodule-content select {
-  border-color: var(--mod-line);
+  border-color: rgba(148, 163, 184, .18);
 }
 /* 下拉展开态：悬停 / 键盘高亮 / 已选项 / 小箭头 / 边框全部取模块色
    （tom-select-dark.css 的原规则带 !important 且特异性 0,4,0，这里必须 0,4,1 才压得住） */
@@ -6605,16 +6644,6 @@ body.rhs-v2 .risk-result-modal-title { color: var(--mod-ink); }
 body.rhs-v2 .risk-result-modal-sub { color: var(--rhs-ink-2); }
 body.rhs-v2 .risk-result-modal-close { color: var(--rhs-ink-2); }
 body.rhs-v2 .risk-result-modal-close:hover { color: var(--mod-ink); }
-body.rhs-v2 .risk-stat-card { background: var(--rhs-card); border-color: var(--rhs-line); }
-body.rhs-v2 .risk-stat-label { color: var(--rhs-ink-2); }
-body.rhs-v2 .risk-stat-value { color: var(--mod-ink); }
-body.rhs-v2 .risk-stat-unit { color: var(--rhs-ink-3); }
-body.rhs-v2 .risk-chart-toggle-btn {
-  background: var(--rhs-card); border-color: var(--rhs-line-2); color: var(--rhs-ink-2);
-}
-body.rhs-v2 .risk-chart-toggle-btn.active {
-  background: var(--mod-deep); border-color: var(--mod-deep); color: #fff;
-}
 body.rhs-v2 .risk-hero { border-color: var(--mod-line); }
 body.rhs-v2 .risk-hero-level { color: var(--rhs-ink-3); }
 body.rhs-v2 .risk-hero-summary { color: var(--rhs-ink); }
@@ -6624,11 +6653,8 @@ body.rhs-v2 .risk-tips {
 }
 body.rhs-v2 .risk-tips-head { color: var(--mod-ink); }
 body.rhs-v2 .risk-tip-default { color: var(--rhs-ink-2); }
-body.rhs-v2 .risk-modal-reopen {
-  background: linear-gradient(135deg, var(--mod-deep) 0%, var(--mod) 100%);
-  box-shadow: 0 4px 14px var(--mod-line);
-}
-body.rhs-v2 .risk-modal-reopen:hover { box-shadow: 0 6px 20px var(--mod-line); }
+/* 最小化后的「查看风险评估结果」浮钮：不再覆盖模块色实心渐变，
+   直接沿用 alert.html 里的玻璃样式（与模拟结果浮钮同款） */
 
 /* ---------- 专家免责声明：由警示黄改为模块紫（2026-11-28 15:00 用户要求统一）---------- */
 body.rhs-v2 .expert-disclaimer {
@@ -6655,15 +6681,15 @@ body.rhs-v2 .decision-chip {
 }
 body.rhs-v2 .decision-chip:hover { border-color: var(--mod); color: var(--rhs-ink); }
 body.rhs-v2 .decision-chip.active {
-  background: linear-gradient(135deg, var(--mod-deep), var(--mod));
-  border-color: var(--mod); color: #fff;
+  background: var(--mod-soft);
+  border-color: var(--rhs-line-2); color: var(--mod-ink);
 }
 
 /* ---------- 决策页内容卡：模块紫贯穿（2026-11-27 18:09）---------- */
 body.rhs-v2 .decision-content-card {
   background: var(--rhs-card); border-color: var(--rhs-line);
 }
-body.rhs-v2 .decision-content-card.expanded { border-color: var(--mod); }
+body.rhs-v2 .decision-content-card.expanded { border-color: var(--rhs-line-2); }
 body.rhs-v2 .decision-content-card-head:hover { background: var(--mod-soft); }
 body.rhs-v2 .decision-content-card-icon {
   color: var(--mod-ink);
@@ -6703,7 +6729,7 @@ body.rhs-v2 .disaster-layer-item-sidebar.loading .disaster-layer-label-sidebar {
 /* ---------- 通用组件 ui-table 跟随模块色（2026-11-27 18:35）----------
    表头原来是 rgba(37,99,235) 蓝色渐变 + 冰蓝字，是侧栏里面积最大的一块蓝。 */
 body.rhs-v2 .ui-table {
-  background: rgba(19, 31, 51, .5); border-color: var(--rhs-line);
+  background: rgba(148, 163, 184, .06); border-color: var(--rhs-line);
 }
 body.rhs-v2 .ui-table thead th {
   background: var(--mod-soft);
@@ -6726,7 +6752,7 @@ body.rhs-v2 .expert-card-title,
 body.rhs-v2 .expert-card-field { color: var(--rhs-ink-2); }
 body.rhs-v2 .expert-card-toggle { color: var(--mod-ink); }
 body.rhs-v2 .expert-card-detail { border-top-color: var(--rhs-line); }
-body.rhs-v2 .expert-search { background: rgba(10, 20, 36, .7); border-color: var(--rhs-line); }
+body.rhs-v2 .expert-search { background: rgba(148, 163, 184, .08); border-color: rgba(148, 163, 184, .18); }
 body.rhs-v2 .expert-search:focus-within {
   border-color: var(--mod); box-shadow: 0 0 0 1px var(--mod-line);
 }
@@ -6745,7 +6771,7 @@ body.rhs-v2 .alert-analysis-item input[type="range"] { accent-color: var(--mod);
 body.rhs-v2 .llm-agent-header {
   flex: 0 0 auto; padding: 10px 12px;
   border-bottom: 1px solid var(--rhs-line);
-  background: linear-gradient(135deg, rgba(192, 132, 252, .10), rgba(19, 31, 51, .55));
+  background: linear-gradient(135deg, var(--mod-soft), rgba(148, 163, 184, .05));
 }
 body.rhs-v2 .llm-agent-header::after {
   background: radial-gradient(circle at 100% 0%, var(--mod-soft), transparent 70%);
@@ -6774,30 +6800,33 @@ body.rhs-v2 .llm-msg-assistant .llm-msg-avatar {
   box-shadow: 0 0 8px var(--mod-line);
 }
 body.rhs-v2 .llm-msg-assistant .llm-msg-body {
-  background: rgba(27, 40, 64, .8);
+  background: rgba(148, 163, 184, .10);
   border-color: var(--rhs-line);
   color: var(--rhs-ink);
 }
 body.rhs-v2 .llm-msg-user .llm-msg-body {
-  background: linear-gradient(135deg, var(--mod-deep), var(--mod));
-  box-shadow: 0 3px 10px var(--mod-line);
+  /* 自己的消息：淡模块色玻璃，不再整块实色渐变 */
+  background: var(--mod-soft);
+  border: 1px solid var(--rhs-line-2);
+  color: var(--rhs-ink);
+  box-shadow: none;
 }
 body.rhs-v2 .llm-msg-role { color: var(--rhs-ink-3); }
 
 /* 消息区 */
 body.rhs-v2 .llm-chat-history {
   flex: 1 1 auto; min-height: 0;
-  background: rgba(10, 20, 36, .5);
+  background: rgba(148, 163, 184, .05);
   border-color: var(--rhs-line);
   scrollbar-color: var(--mod-line) transparent;
 }
 body.rhs-v2 .llm-chat-history::-webkit-scrollbar-thumb { background: var(--mod-line); }
 
 /* 输入区：多行 textarea + 图标发送按钮 */
-body.rhs-v2 .llm-chat-input { border-color: var(--rhs-line); background: rgba(10, 20, 36, .7); }
+body.rhs-v2 .llm-chat-input { border-color: var(--rhs-line); background: rgba(148, 163, 184, .06); }
 body.rhs-v2 .llm-chat-input:focus-within {
-  border-color: var(--mod);
-  box-shadow: 0 0 0 1px var(--mod-line);
+  border-color: rgba(148, 163, 184, .26);
+  box-shadow: none;
 }
 body.rhs-v2 .llm-chat-input textarea {
   flex: 1; min-height: 20px; max-height: 96px;
@@ -6811,14 +6840,15 @@ body.rhs-v2 .llm-chat-input .btn {
   width: 34px; height: 34px; padding: 0; margin: 0; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
   border-radius: 8px; font-size: 13px;
-  /* 原规则直接写死 background 渐变，不读 --bs-btn-* 变量，必须显式覆盖 */
-  background: linear-gradient(135deg, var(--mod-deep), var(--mod));
-  border: 0; color: #fff;
-  box-shadow: 0 3px 10px var(--mod-line);
+  /* 发送按钮同样走玻璃：淡模块色底 + 模块色图标 + 中性细边 */
+  background: var(--mod-soft);
+  border: 1px solid var(--rhs-line-2); color: var(--mod-ink);
+  box-shadow: none;
 }
 body.rhs-v2 .llm-chat-input .btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--mod), var(--mod-deep));
-  transform: translateY(-1px);
+  background: rgba(148, 163, 184, .16);
+  border-color: var(--mod-line);
+  transform: none;
 }
 body.rhs-v2 .llm-chat-input .btn:disabled {
   opacity: .5; cursor: not-allowed; transform: none;
@@ -6843,7 +6873,7 @@ body.rhs-v2 .llm-suggest { display: flex; flex-direction: column; gap: 6px; }
 body.rhs-v2 .llm-suggest-chip {
   padding: 7px 10px; border-radius: 8px; text-align: left;
   font-size: 11.5px; color: var(--rhs-ink);
-  background: rgba(27, 40, 64, .7); border: 1px solid var(--rhs-line-2);
+  background: rgba(148, 163, 184, .08); border: 1px solid rgba(148, 163, 184, .16);
   cursor: pointer; font-family: inherit;
   transition: border-color .15s, background .15s, color .15s;
 }
@@ -6857,7 +6887,8 @@ body.rhs-v2 .llm-scroll-bottom {
   position: absolute; right: 22px; bottom: 66px; z-index: 3;
   width: 30px; height: 30px; border-radius: 50%;
   display: none; align-items: center; justify-content: center;
-  background: rgba(27, 40, 64, .96); border: 1px solid var(--mod-line);
+  background: rgba(15, 26, 44, .72); backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, .18);
   color: var(--mod-ink); font-size: 12px; cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
 }
@@ -6878,13 +6909,13 @@ body.rhs-v2 .simulate-category-sidebar-content > select:focus,
 body.rhs-v2 .simulate-category-sidebar-content > input:focus,
 body.rhs-v2 .flood-submodule-content select:focus,
 body.rhs-v2 .flood-submodule-content input:focus {
-  outline: none; border-color: var(--mod);
-  box-shadow: 0 0 0 1px var(--mod-line);
+  outline: none; border-color: rgba(148, 163, 184, .34);
+  box-shadow: none;
 }
-/* TomSelect 聚焦态（其主题文件写死了 --primary 蓝） */
+/* TomSelect 聚焦态：同样只提亮中性边框，不加彩色发光 */
 body.rhs-v2 .ts-wrapper.focus .ts-control {
-  border-color: var(--mod) !important;
-  box-shadow: 0 0 0 1px var(--mod-line) !important;
+  border-color: rgba(148, 163, 184, .34) !important;
+  box-shadow: none !important;
 }
 body.rhs-v2 input[type="range"]:focus { outline: none; }
 
@@ -7139,9 +7170,9 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   z-index: 210;
   min-width: 192px;
   padding: 6px;
-  /* 与主导航下拉同一材质（菜单层 0.95 + 16px 模糊） */
-  background: rgba(17, 26, 42, 0.95);
-  backdrop-filter: blur(16px) saturate(140%);
+  /* 属于「其他」表面：0.72 玻璃 + 18px 模糊 */
+  background: var(--glass-panel);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   border: 1px solid var(--sidebar-border);
   border-radius: 10px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);

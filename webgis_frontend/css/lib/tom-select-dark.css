@@ -3,10 +3,10 @@
    覆盖全部元素：触发器/下拉面板/选项/hover/选中/箭头/占位
    ============================================================ */
 
-/* 触发器（输入框外观） */
+/* 触发器（输入框外观）—— 与侧栏其它输入框同一层液态玻璃，不再用深蓝实底 */
 .ts-wrapper.single .ts-control {
-  background: var(--card-bg, #1b2840) !important;
-  border: 1px solid var(--border-color, #3a4a66) !important;
+  background: rgba(148, 163, 184, 0.08) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
   border-radius: 6px !important;
   color: var(--text-primary, #e6edf7) !important;
   min-height: 38px !important;
@@ -14,7 +14,7 @@
   cursor: pointer;
 }
 .ts-wrapper .ts-control {
-  background: var(--card-bg, #1b2840) !important;
+  background: rgba(148, 163, 184, 0.08) !important;
   color: var(--text-primary, #e6edf7) !important;
 }
 .ts-wrapper.single .ts-control .item {
@@ -27,10 +27,10 @@
   color: #7c8aa5 !important;
 }
 
-/* 聚焦态 */
+/* 聚焦态：只把边框提亮，不加彩色发光环 */
 .ts-wrapper.focus .ts-control {
-  border-color: var(--primary, #3b82f6) !important;
-  box-shadow: 0 0 0 1px var(--primary, #3b82f6) !important;
+  border-color: rgba(148, 163, 184, 0.34) !important;
+  box-shadow: none !important;
 }
 
 /* 下拉箭头（单选） */
@@ -40,14 +40,15 @@
   margin-top: -2px !important;
 }
 .ts-wrapper.single.dropdown-active::after {
-  border-color: transparent transparent var(--primary, #3b82f6) !important;
+  border-color: transparent transparent var(--text-primary, #cbd5e1) !important;
   margin-top: -7px !important;
 }
 
 /* 下拉面板 */
 .ts-dropdown {
-  background: rgba(16, 26, 44, 0.98) !important;
-  border: 1px solid var(--border-color, #3a4a66) !important;
+  background: rgba(17, 26, 42, 0.92) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
   border-radius: 0 0 8px 8px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
   z-index: 1000 !important;

@@ -5,7 +5,8 @@
 
 .air-datepicker {
   --adp-font-family: inherit;
-  --adp-background-color: #0e1828;              /* 日历弹层背景 */
+  --adp-background-color: rgba(17, 26, 42, 0.94); /* 日历弹层背景：与下拉菜单同档玻璃底 */
+  backdrop-filter: blur(18px) saturate(140%);
   --adp-background-color-hover: #1b2840;
   --adp-background-color-active: #1b2840;
   --adp-background-color-in-range: rgba(59, 130, 246, 0.15);

@@ -8,19 +8,17 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 移除高德地图API引用 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261128fp" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
   <!-- UI 组件库（statCard/badge/ring/btn/toast，统一评估模块视觉风格） -->
-  <link rel="stylesheet" href="css/components.css?v=20261128a" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
   <link rel="stylesheet" href="css/lib/air-datepicker.css?v=2" />
-  <link rel="stylesheet" href="css/lib/air-datepicker-dark.css?v=2" />
+  <link rel="stylesheet" href="css/lib/air-datepicker-dark.css?v=20261211glass1" />
   <link rel="stylesheet" href="css/lib/tom-select.min.css?v=2" />
-  <link rel="stylesheet" href="css/lib/tom-select-dark.css?v=2" />
+  <link rel="stylesheet" href="css/lib/tom-select-dark.css?v=20261211glass2" />
   <!-- Bootstrap 按钮专用样式（只编译了按钮/按钮组/加载转圈） -->
   <link rel="stylesheet" href="css/lib/bootstrap-buttons.min.css?v=2" />
   <!-- 使用多个CDN源确保Font Awesome加载成功 -->
   <link href="css/lib/font-awesome.min.css" rel="stylesheet">
-  <!-- ECharts 用于风险评估结果可视化 -->
-  <script src="js/lib/echarts.min.js"></script>
   <style>
     /* 扁平布局样式（与 simulate 面板统一） */
     .alert-category-sidebar-content > label {
@@ -77,11 +75,12 @@
       transform: translateY(-1px);
     }
 
-    /* 风险图例（黑底白字） */
+    /* 风险图例（玻璃底） */
     #risk-legend {
-      background: rgba(0, 0, 0, 0.82) !important;
+      background: rgba(15, 26, 44, 0.62) !important;
+      backdrop-filter: blur(18px) saturate(140%);
       color: #fff !important;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(148, 163, 184, 0.18);
     }
     #risk-legend > div { color: #fff !important; }
     #risk-legend .risk-legend-sub { color: #cbd5e1 !important; }
@@ -89,7 +88,8 @@
     /* 风险评估结果 ECharts 面板 */
     .risk-result-overlay {
       position: fixed; inset: 0;
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(2, 6, 23, 0.35);
+      backdrop-filter: blur(10px);
       z-index: 1999;
       display: none;
     }
@@ -98,22 +98,24 @@
       position: fixed;
       top: 50%; left: 50%;
       transform: translate(-50%, -50%);
-      width: 820px;
+      width: 780px;
       max-width: 94vw;
-      max-height: 88vh;
-      overflow: auto;
+      max-height: 86vh;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
       background: var(--glass-modal, rgba(15, 26, 44, 0.9));
       backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
       border: 1px solid var(--border-color);
       border-radius: 10px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
       z-index: 2000;
-      display: none;
     }
-    .risk-result-modal.active { display: block; }
+    .risk-result-modal.active { display: flex; }
     .risk-result-modal-header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 14px 18px;
+      flex: 0 0 auto;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border-color);
       cursor: move; user-select: none;
     }
@@ -128,49 +130,44 @@
     .risk-modal-reopen {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
       z-index: 2001;
-      padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-      color: #fff; border: none; border-radius: 8px;
-      box-shadow: 0 4px 14px var(--primary-glow);
+      padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+      background: rgba(15, 26, 44, 0.62);
+      backdrop-filter: blur(18px) saturate(140%);
+      color: #dbeafe;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
       transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     }
     .risk-modal-reopen:hover {
-      filter: brightness(1.12);
+      background: rgba(22, 35, 57, 0.72);
+      border-color: rgba(148, 163, 184, 0.34);
       transform: translateX(-50%) translateY(-1px);
-      box-shadow: 0 6px 20px var(--primary-glow);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
     }
     .risk-result-modal-body {
-      display: flex; flex-direction: column; gap: 16px; padding: 16px;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 14px; padding: 16px 18px;
     }
-    .risk-chart-container { flex: 1 1 380px; height: 340px; min-width: 300px; }
-    .risk-stats-container {
-      flex: 0 1 240px;
-      display: flex; flex-direction: column; gap: 10px;
+    /* 关键指标：占满整行，6 项按 3 列排布，避免右侧被图表挤压导致展示不全 */
+    .risk-stats-container { width: 100%; }
+    .risk-stats-container .ui-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .risk-stats-container .ui-stat-card { padding: 12px 14px; }
+    .risk-stats-container .ui-stat-value { font-size: 20px; }
+    @media (max-width: 640px) {
+      .risk-result-modal { width: 96vw; max-height: 90vh; }
+      .risk-stats-container .ui-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .risk-hero { flex-direction: column; align-items: flex-start; }
     }
-    .risk-stat-card {
-      background: var(--card-bg, #0f172a);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .risk-stat-label { font-size: 12px; color: var(--text-secondary); }
-    .risk-stat-value { font-size: 18px; font-weight: 600; color: var(--text-primary); margin-top: 4px; }
-    .risk-stat-unit { font-size: 12px; color: var(--text-secondary); margin-left: 4px; }
-    .risk-chart-wrap { flex: 1 1 380px; min-width: 300px; }
-    .risk-chart-toggle { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; justify-content: center; }
-    .risk-chart-toggle-btn {
-      padding: 4px 14px; font-size: 12px; border-radius: 14px;
-      background: var(--card-bg, #0f172a); color: var(--text-secondary);
-      border: 1px solid var(--border-color); cursor: pointer;
-    }
-    .risk-chart-toggle-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
-    .risk-chart-toggle-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* ===== 评估结果标准弹窗结构（概要 / 等级 / 关键指标 / 风险提示 / 操作引导） ===== */
     /* ① 评估结果概要 + ② 评分/等级：hero 行 */
     .risk-hero {
       display: flex; align-items: center; gap: 16px;
       width: 100%;
+      box-sizing: border-box;
       padding: 14px 16px;
       background: linear-gradient(135deg, rgba(30,41,59,0.9), rgba(19,31,51,0.95));
       border: 1px solid var(--border-color);
@@ -180,17 +177,11 @@
     .risk-hero-grade { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
     .risk-hero-level { font-size: 12px; color: var(--text-secondary); }
     .risk-hero-summary { font-size: 13px; color: var(--text-primary); line-height: 1.65; }
-    .risk-body-cols { display: flex; flex-wrap: wrap; gap: 16px; width: 100%; }
-    .risk-body-cols .risk-stats-container { flex: 1 1 300px; }
-    .risk-stats-cap {
-      width: 100%; margin-top: 8px; padding-top: 8px;
-      font-size: 11px; color: var(--text-secondary); line-height: 1.6;
-      border-top: 1px solid rgba(255,255,255,0.08);
-    }
     /* ④ 风险提示与建议 */
     .risk-tips {
       width: 100%;
-      background: rgba(15,23,42,0.5);
+      box-sizing: border-box;
+      background: rgba(148, 163, 184, 0.07);
       border: 1px solid var(--border-color);
       border-left: 3px solid var(--primary);
       border-radius: 8px;
@@ -212,13 +203,6 @@
     .risk-result-modal-footer { justify-content: flex-start; }
 
     /* ===== 权重自定义面板（洪水风险评估侧栏） ===== */
-    .alert-weight-badge {
-      display: inline-block; margin-left: 8px; padding: 1px 9px;
-      font-size: 11px; font-weight: 600; border-radius: 10px;
-      background: rgba(59,130,246,0.18); color: #93c5fd;
-      border: 1px solid rgba(59,130,246,0.35); vertical-align: middle;
-    }
-    .alert-weight-badge.custom { background: rgba(250,204,21,0.18); color: #fcd34d; border-color: rgba(250,204,21,0.4); }
     .alert-weight-toggle {
       display: flex; align-items: center; gap: 8px; margin: 8px 0 10px;
       font-size: 13px; color: var(--text-secondary); cursor: pointer; user-select: none;
@@ -227,7 +211,7 @@
     .alert-weight-groups { transition: opacity 0.2s; }
     .alert-weight-groups.disabled { opacity: 0.45; pointer-events: none; }
     .alert-weight-group {
-      background: rgba(15,23,42,0.45);
+      background: rgba(148, 163, 184, 0.07);
       border: 1px solid var(--border-color);
       border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
     }
@@ -238,7 +222,7 @@
     .alert-weight-sum {
       font-size: 11.5px; color: var(--text-secondary); line-height: 1.6;
       margin: 4px 0 8px; padding: 5px 8px;
-      background: rgba(0,0,0,0.18); border-radius: 6px;
+      background: rgba(148, 163, 184, 0.06); border-radius: 6px;
     }
     .alert-weight-sum b { color: var(--primary); font-weight: 600; }
     /* 空权重回显不渲染暗色占位块；评估填入内容后恢复样式 */
@@ -252,7 +236,7 @@
     /* 权重方法二选一（分段选择，沿用系统主色） */
     .alert-weight-method {
       display: flex; gap: 6px; margin: 8px 0 10px;
-      background: rgba(15,23,42,0.5); border: 1px solid var(--border-color);
+      background: rgba(148, 163, 184, 0.06); border: 1px solid var(--border-color);
       border-radius: 8px; padding: 4px;
     }
     .weight-method-opt {
@@ -271,7 +255,7 @@
     }
     .alert-weight-custom-panel.open { max-height: 1400px; opacity: 1; }
   </style>
-  <link rel="stylesheet" href="css/command-palette.css?v=20261128nokbd" />
+  <link rel="stylesheet" href="css/command-palette.css?v=20261211glass4" />
 </head>
 <body class="rhs-v2" data-module="alert">
   <!-- 加载遮罩层 -->
@@ -376,17 +360,15 @@
           <option value="weighted">H-E-V 风险评估模型</option>
         </select>
 
-        <label for="flood-risk-start-date">评估起始日期：</label>
+        <label for="flood-risk-start-date">评估起始日期</label>
         <input type="date" id="flood-risk-start-date" value="2024-07-01" min="2024-01-01" max="2024-12-30">
 
-        <label for="flood-risk-end-date">评估结束日期：</label>
+        <label for="flood-risk-end-date">评估结束日期</label>
         <input type="date" id="flood-risk-end-date" value="2024-08-31" min="2024-01-01" max="2024-12-30">
 
         <!-- 权重方法（二选一：熵权·先验混合默认 / 自定义） -->
         <div class="alert-section" id="flood-weight-section">
-          <h3 class="alert-section-title">权重方法
-            <span class="alert-weight-badge" id="flood-weight-badge">熵权·先验混合</span>
-          </h3>
+          <h3 class="alert-section-title">权重方法</h3>
 
           <div class="alert-weight-method" id="flood-weight-method">
             <button type="button" class="weight-method-opt active" data-method="entropy">熵权·先验混合</button>
@@ -747,8 +729,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-temp-var" value="temperature_2m_max"> 日最高温</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-temp-query">查询</button>
@@ -770,8 +752,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-precip-var" value="total_precipitation_max"> 日最大降水</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-precip-query">查询</button>
@@ -900,7 +882,7 @@
   <!-- 风险评估结果 ECharts 面板 -->
   <div class="risk-result-overlay" id="risk-result-overlay"></div>
   <button class="risk-modal-reopen" id="risk-modal-reopen" style="display:none;">
-    <i class="fa fa-pie-chart"></i> 查看风险评估结果
+    <i class="fa fa-bar-chart"></i> 查看风险评估结果
   </button>
   <div class="risk-result-modal" id="risk-result-modal">
     <div class="risk-result-modal-header">
@@ -915,17 +897,8 @@
     <div class="risk-result-modal-body">
       <!-- ① 评估结果概要 + ② 评分/等级 -->
       <div class="risk-hero" id="risk-hero"></div>
-      <!-- ③ 关键指标数据（5 维暴露真实汇总）+ 等级分布 -->
-      <div class="risk-body-cols">
-        <div class="risk-chart-wrap">
-          <div class="risk-chart-toggle" id="risk-chart-toggle">
-            <button type="button" class="risk-chart-toggle-btn active" data-dim="gdp">GDP</button>
-            <button type="button" class="risk-chart-toggle-btn" data-dim="pop">人口</button>
-          </div>
-          <div class="risk-chart-container" id="risk-chart"></div>
-        </div>
-        <div class="risk-stats-container" id="risk-stats"></div>
-      </div>
+      <!-- ③ 关键指标数据（5 维暴露真实汇总） -->
+      <div class="risk-stats-container" id="risk-stats"></div>
       <!-- ④ 风险提示与建议 -->
       <div class="risk-tips" id="risk-tips"></div>
     </div>
@@ -934,7 +907,7 @@
       <button type="button" class="ui-btn ui-btn-primary" id="risk-go-simulate"><i class="fa fa-play-circle"></i> 前往灾害过程模拟</button>
       <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" id="risk-export-csv" title="导出等级统计与汇总为 CSV"><i class="fa fa-file-excel-o"></i> 导出统计CSV</button>
       <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" id="risk-download-tif" title="下载综合风险分级 GeoTIFF"><i class="fa fa-download"></i> 下载风险GeoTIFF</button>
-      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" id="risk-export-chart" title="把整个结果弹窗（含评分环/概要/关键指标/环形图/风险提示）保存为 PNG"><i class="fa fa-image"></i> 保存结果PNG</button>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" id="risk-export-chart" title="把整个结果弹窗（含评分环/概要/关键指标/风险提示）保存为 PNG"><i class="fa fa-image"></i> 保存结果PNG</button>
     </div>
   </div>
 
@@ -944,8 +917,8 @@
   <!-- 截图库：将 DOM 节点导出为 PNG（SVG foreignObject 方案，原生保留 conic-gradient/box-shadow 等现代 CSS） -->
   <script src="js/lib/dom-to-image-more.min.js"></script>
   <!-- 引入风险评估JS -->
-  <script src="js/alert.js?v=20261128wording"></script>
-  <script src="js/geotiff-render.js"></script>
+  <script src="js/alert.js?v=20261211glass1"></script>
+  <script src="js/geotiff-render.js?v=20261211glass1"></script>
   <script src="js/meteo-query.js"></script>
   <script src="js/lib/air-datepicker.js?v=2"></script>
   <script src="js/date-picker.js?v=2"></script>

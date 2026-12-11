@@ -8,12 +8,12 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 移除高德地图API引用 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261128fp" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
   <!-- UI.confirm / UI.modal / UI.toast 的样式在 components.css，缺了会变成裸 DOM 堆在页面底部 -->
-  <link rel="stylesheet" href="css/components.css?v=20261128a" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
   <style>
     /* ============ 系统管理面板 ============ */
-    .admin-overlay { position: fixed; inset: 0; background: rgba(7, 17, 31, .78); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .admin-overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, .35); backdrop-filter: blur(12px); z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 20px; }
     .admin-panel { width: min(1180px, 96vw); height: min(780px, 94vh); background: #0f1b2e; border: 1px solid #2a3b55; border-radius: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.55); display: flex; flex-direction: column; overflow: hidden; animation: adminIn .18s ease-out; }
     @keyframes adminIn { from { opacity: 0; transform: translateY(12px);} to { opacity: 1; transform: none;} }
     .admin-panel-header { background: linear-gradient(135deg, #0a1424, #14345a); color: #e8f1ff; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a3b55; }
@@ -51,8 +51,8 @@
     .badge-blue { background: rgba(125,211,252,.15); color: #7dd3fc; }
     .badge-gray { background: #22314a; color: #9fb0c8; }
     .admin-empty { text-align: center; color: #7d90ac; padding: 40px 0; font-size: 14px; }
-    .admin-modal-overlay { position: fixed; inset: 0; background: rgba(7,17,31,.65); z-index: 9500; display: flex; align-items: center; justify-content: center; }
-    .admin-modal { background: #131f33; border-radius: 10px; width: min(520px, 92vw); max-height: 88vh; overflow: auto; box-shadow: 0 16px 50px rgba(0,0,0,.4); }
+    .admin-modal-overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, .35); backdrop-filter: blur(12px); z-index: 9500; display: flex; align-items: center; justify-content: center; }
+    .admin-modal { background: var(--glass-modal, rgba(15, 26, 44, .62)); backdrop-filter: blur(18px) saturate(140%); border: 1px solid rgba(148, 163, 184, .16); border-radius: 10px; width: min(520px, 92vw); max-height: 88vh; overflow: auto; box-shadow: 0 16px 50px rgba(0,0,0,.4); }
     .admin-modal-head { background: linear-gradient(135deg,#0a1424,#14345a); color: #e8f1ff; padding: 12px 16px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
     .admin-modal-head button { background: none; border: none; color: #e8f1ff; font-size: 20px; cursor: pointer; }
     .admin-modal-body { padding: 16px 18px; }
@@ -168,7 +168,7 @@
     .admin-batch { position: relative; }
     .admin-batch summary { list-style: none; cursor: pointer; }
     .admin-batch summary::-webkit-details-marker { display: none; }
-    .admin-batch-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 130px; background: #131f33; border: 1px solid #2a3b55; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.45); padding: 4px; }
+    .admin-batch-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 130px; background: var(--glass-panel, rgba(15, 26, 44, .72)); backdrop-filter: blur(18px) saturate(140%); border: 1px solid rgba(148, 163, 184, .16); border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.45); padding: 4px; }
     .admin-batch-menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 7px 10px; font-size: 13px; color: #dbe7f6; border-radius: 4px; cursor: pointer; }
     .admin-batch-menu button:hover { background: #1b2840; }
     .admin-batch-menu button.danger { color: #dc4c4c; }
@@ -226,7 +226,7 @@
     .admin-loading .loading-content { gap: 16px; }</style>
   <!-- 使用多个CDN源确保Font Awesome加载成功 -->
   <link href="css/lib/font-awesome.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="css/command-palette.css?v=20261128nokbd" />
+  <link rel="stylesheet" href="css/command-palette.css?v=20261211glass4" />
 </head>
 <body class="page-admin">
 <!-- 顶部导航 -->

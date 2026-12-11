@@ -12,27 +12,27 @@
   <script src="js/lib/echarts.min.js"></script>
 
   <!-- 平台样式 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261128fp" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
   <link rel="stylesheet" href="css/lib/air-datepicker.css?v=2" />
-  <link rel="stylesheet" href="css/lib/air-datepicker-dark.css?v=2" />
+  <link rel="stylesheet" href="css/lib/air-datepicker-dark.css?v=20261211glass1" />
   <link rel="stylesheet" href="css/lib/tom-select.min.css?v=2" />
-  <link rel="stylesheet" href="css/lib/tom-select-dark.css?v=2" />
+  <link rel="stylesheet" href="css/lib/tom-select-dark.css?v=20261211glass2" />
   <!-- Bootstrap 按钮专用样式（只编译了按钮/按钮组/加载转圈） -->
   <link rel="stylesheet" href="css/lib/bootstrap-buttons.min.css?v=2" />
   <!-- UI 组件库样式 -->
-  <link rel="stylesheet" href="css/components.css?v=20261128a" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
   <link href="css/lib/font-awesome.min.css" rel="stylesheet" />
 
   <!-- 模拟结果弹窗样式（与风险评估弹窗一致） -->
   <style>
     .sim-result-overlay {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 2000; display: none;
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.35); backdrop-filter: blur(10px); z-index: 2000; display: none;
     }
     .sim-result-overlay.active { display: block; }
     .sim-result-modal {
       position: fixed; top: 50%; left: 50%;
       transform: translate(-50%, -50%);
-      width: 820px; max-width: 94vw; max-height: 88vh; overflow: auto;
+      width: 600px; max-width: 94vw; max-height: 76vh; overflow: auto;
       background: var(--glass-modal, rgba(15, 26, 44, 0.9));
       backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
       border: 1px solid var(--rhs-line-2, #334155);
@@ -42,7 +42,7 @@
     .sim-result-modal.active { display: block; }
     .sim-result-modal-header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 14px 18px; border-bottom: 1px solid var(--rhs-line, #334155);
+      padding: 10px 14px; border-bottom: 1px solid var(--rhs-line, #334155);
       cursor: move; user-select: none;
     }
     .sim-result-modal-title { font-size: 16px; font-weight: 600; color: var(--mod-ink, #d1fae5); }
@@ -56,20 +56,24 @@
     .sim-result-modal-body { padding: 16px; }
     .sim-result-reopen {
       position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%);
-      z-index: 2001; padding: 10px 18px; font-size: 14px; cursor: pointer;
-      /* 跟随过程模拟模块绿（2026-11-27 18:40） */
-      background: linear-gradient(135deg, var(--mod-deep, #16a34a), var(--mod, #4ade80));
-      color: #fff; border: none; border-radius: 8px;
-      box-shadow: 0 4px 16px var(--mod-line, rgba(74, 222, 128, .4));
-      transition: transform .15s ease, box-shadow .15s ease;
+      z-index: 2001; padding: 8px 16px; font-size: 13px; cursor: pointer;
+      /* 与其他浮层统一：玻璃底 + 中性描边，不再用实色渐变 */
+      background: rgba(15, 26, 44, 0.62);
+      backdrop-filter: blur(18px) saturate(140%);
+      color: #dcfce7;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+      transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease, border-color .15s ease;
     }
     .sim-result-reopen:hover {
-      background: linear-gradient(135deg, var(--mod, #4ade80), var(--mod-deep, #16a34a));
+      background: rgba(22, 35, 57, 0.72);
+      border-color: rgba(148, 163, 184, 0.34);
       transform: translateX(-50%) translateY(-1px);
-      box-shadow: 0 6px 20px var(--mod-line, rgba(74, 222, 128, .45));
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
     }
   </style>
-  <link rel="stylesheet" href="css/command-palette.css?v=20261128nokbd" />
+  <link rel="stylesheet" href="css/command-palette.css?v=20261211glass4" />
 </head>
 <body class="rhs-v2" data-module="simulate">
   <!-- 加载遮罩层 -->
@@ -161,10 +165,10 @@
           <option value="">-- 请选择径流模拟模型 --</option>
         </select>
 
-        <label for="start-date">模拟起始日期：</label>
+        <label for="start-date">模拟起始日期</label>
         <input type="date" id="start-date" value="2024-01-01" />
 
-        <label for="end-date">模拟结束日期：</label>
+        <label for="end-date">模拟结束日期</label>
         <input type="date" id="end-date" value="2024-12-31" />
 
         <!-- 流域选择 -->
@@ -181,7 +185,7 @@
         <div id="simulate-results" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
           <h3>模拟结果</h3>
           <table id="result-table" style="width: 100%; border-collapse: collapse;">
-            <thead style="background-color: #f5f5f5;">
+            <thead style="background-color: rgba(148, 163, 184, 0.10);">
               <!-- 表头通过JS动态生成 -->
             </thead>
             <tbody>
@@ -189,7 +193,7 @@
             </tbody>
           </table>
           <!-- 无结果时的提示（可通过JS动态控制显示/隐藏） -->
-          <div id="no-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无模拟结果，请调整模拟条件后重试</div>
+          <div id="no-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无模拟结果，请调整模拟条件后重试</div>
         </div>
       </div>
     </div>
@@ -203,10 +207,10 @@
           <option value="">-- 请选择洪水阈值 --</option>
         </select>
 
-        <label for="flood-start-date">模拟起始日期：</label>
+        <label for="flood-start-date">模拟起始日期</label>
         <input type="date" id="flood-start-date" value="2024-01-01" />
 
-        <label for="flood-end-date">模拟结束日期：</label>
+        <label for="flood-end-date">模拟结束日期</label>
         <input type="date" id="flood-end-date" value="2024-12-31" />
 
         <div style="margin-top: 15px;">
@@ -219,7 +223,7 @@
         <div id="flood-results" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
           <h3>洪水淹没结果</h3>
           <table id="flood-result-table" style="width: 100%; border-collapse: collapse;">
-            <thead style="background-color: #f5f5f5;">
+            <thead style="background-color: rgba(148, 163, 184, 0.10);">
               <!-- 表头通过JS动态生成 -->
             </thead>
             <tbody>
@@ -227,7 +231,7 @@
             </tbody>
           </table>
           <!-- 无结果时的提示 -->
-          <div id="no-flood-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无洪水淹没结果，请先进行分析</div>
+          <div id="no-flood-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无洪水淹没结果，请先进行分析</div>
         </div>
       </div>
     </div>
@@ -256,10 +260,10 @@
         <option value="">-- 请选择径流模拟模型 --</option>
       </select>
 
-      <label for="flood-runoff-start-date">模拟起始日期：</label>
+      <label for="flood-runoff-start-date">模拟起始日期</label>
       <input type="date" id="flood-runoff-start-date" value="2024-06-01" />
 
-      <label for="flood-runoff-end-date">模拟结束日期：</label>
+      <label for="flood-runoff-end-date">模拟结束日期</label>
       <input type="date" id="flood-runoff-end-date" value="2024-07-01" />
 
       <button id="start-flood-runoff-simulate" class="btn btn-primary">
@@ -271,7 +275,7 @@
             <h3>径流模拟结果</h3>
             <div id="flood-runoff-result-stats"></div>
             <table id="flood-runoff-result-table" style="width: 100%; border-collapse: collapse;">
-              <thead style="background-color: #f5f5f5;">
+              <thead style="background-color: rgba(148, 163, 184, 0.10);">
                 <!-- 表头通过JS动态生成 -->
               </thead>
               <tbody>
@@ -279,7 +283,7 @@
               </tbody>
             </table>
             <!-- 无结果时的提示 -->
-            <div id="no-flood-runoff-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无洪水径流模拟结果，请调整模拟条件后重试</div>
+            <div id="no-flood-runoff-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无洪水径流模拟结果，请调整模拟条件后重试</div>
           </div>
         </div>
 
@@ -298,10 +302,10 @@
           </select>
 
           <!-- 日期范围选择 -->
-          <label for="flood-snowmelt-start-date">模拟起始日期：</label>
+          <label for="flood-snowmelt-start-date">模拟起始日期</label>
           <input type="date" id="flood-snowmelt-start-date" value="2024-06-01" />
 
-          <label for="flood-snowmelt-end-date">模拟结束日期：</label>
+          <label for="flood-snowmelt-end-date">模拟结束日期</label>
           <input type="date" id="flood-snowmelt-end-date" value="2024-07-01" />
 
           <!-- 开始识别按钮 -->
@@ -310,7 +314,7 @@
           </button>
 
           <!-- 融雪洪水识别结果区域 -->
-          <div id="snowmelt-flood-results" style="display: none; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+          <div id="snowmelt-flood-results" style="display: none; margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(148, 163, 184, 0.16);">
             <h3>融雪洪水识别结果</h3>
             <!-- 统计信息区域 -->
             <div id="flood-snowmelt-result-stats"></div>
@@ -318,7 +322,7 @@
             <div style="margin-top: 15px;">
               <h4 style="color: #93c5fd; margin-bottom: 10px;">洪水日期列表</h4>
               <table id="snowmelt-flood-result-table" style="width: 100%; border-collapse: collapse;">
-                <thead style="background-color: #1e293b;">
+                <thead style="background-color: rgba(148, 163, 184, 0.10);">
                   <!-- 表头通过JS动态生成 -->
                 </thead>
                 <tbody>
@@ -326,7 +330,7 @@
                 </tbody>
               </table>
               <!-- 无结果时的提示 -->
-              <div id="no-flood-snowmelt-result-tip" style="display: none; color: #666; padding: 10px 0;">在所选日期范围内未识别到洪水事件</div>
+              <div id="no-flood-snowmelt-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">在所选日期范围内未识别到洪水事件</div>
             </div>
           </div>
         </div>
@@ -345,10 +349,10 @@
             <option value="">-- 请选择洪水阈值 --</option>
           </select>
 
-          <label for="flood-inundation-start-date">模拟起始日期：</label>
+          <label for="flood-inundation-start-date">模拟起始日期</label>
           <input type="date" id="flood-inundation-start-date" value="2024-06-01" />
 
-          <label for="flood-inundation-end-date">模拟结束日期：</label>
+          <label for="flood-inundation-end-date">模拟结束日期</label>
           <input type="date" id="flood-inundation-end-date" value="2024-07-01" />
 
           <button id="start-flood-inundation-analysis" class="btn btn-primary">
@@ -360,7 +364,7 @@
             <h3>洪水淹没模拟结果</h3>
             <div id="flood-inundation-result-stats"></div>
             <table id="flood-inundation-result-table" style="width: 100%; border-collapse: collapse;">
-              <thead style="background-color: #f5f5f5;">
+              <thead style="background-color: rgba(148, 163, 184, 0.10);">
                 <!-- 表头通过JS动态生成 -->
               </thead>
               <tbody>
@@ -368,7 +372,7 @@
               </tbody>
             </table>
             <!-- 无结果时的提示 -->
-            <div id="no-flood-inundation-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无洪水淹没模拟结果，请先进行分析</div>
+            <div id="no-flood-inundation-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无洪水淹没模拟结果，请先进行分析</div>
           </div>
         </div>
       </div>
@@ -383,10 +387,10 @@
           <option value="">-- 请选择积雪模型 --</option>
         </select>
 
-        <label for="snow-simulate-start-date">模拟起始日期：</label>
+        <label for="snow-simulate-start-date">模拟起始日期</label>
         <input type="date" id="snow-simulate-start-date" value="2024-01-01" />
 
-        <label for="snow-simulate-end-date">模拟结束日期：</label>
+        <label for="snow-simulate-end-date">模拟结束日期</label>
         <input type="date" id="snow-simulate-end-date" value="2024-12-31" />
 
         <button id="start-snow-simulate" class="btn btn-primary">
@@ -397,7 +401,7 @@
         <div id="snow-simulate-results" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
           <h3>积雪灾害过程模拟结果</h3>
           <table id="snow-simulate-result-table" style="width: 100%; border-collapse: collapse;">
-            <thead style="background-color: #f5f5f5;">
+            <thead style="background-color: rgba(148, 163, 184, 0.10);">
               <!-- 表头通过JS动态生成 -->
             </thead>
             <tbody>
@@ -405,7 +409,7 @@
             </tbody>
           </table>
           <!-- 无结果时的提示 -->
-          <div id="no-snow-simulate-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无积雪灾害过程模拟结果，请调整模拟条件后重试</div>
+          <div id="no-snow-simulate-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无积雪灾害过程模拟结果，请调整模拟条件后重试</div>
         </div>
       </div>
     </div>
@@ -419,10 +423,10 @@
           <option value="">-- 请选择冰川模型 --</option>
         </select>
 
-        <label for="ice-simulate-start-date">模拟起始日期：</label>
+        <label for="ice-simulate-start-date">模拟起始日期</label>
         <input type="date" id="ice-simulate-start-date" value="2024-01-01" />
 
-        <label for="ice-simulate-end-date">模拟结束日期：</label>
+        <label for="ice-simulate-end-date">模拟结束日期</label>
         <input type="date" id="ice-simulate-end-date" value="2024-12-31" />
 
         <button id="start-ice-simulate" class="btn btn-primary">
@@ -433,7 +437,7 @@
         <div id="ice-simulate-results" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
           <h3>冰川灾害过程模拟结果</h3>
           <table id="ice-simulate-result-table" style="width: 100%; border-collapse: collapse;">
-            <thead style="background-color: #f5f5f5;">
+            <thead style="background-color: rgba(148, 163, 184, 0.10);">
               <!-- 表头通过JS动态生成 -->
             </thead>
             <tbody>
@@ -441,7 +445,7 @@
             </tbody>
           </table>
           <!-- 无结果时的提示 -->
-          <div id="no-ice-simulate-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无冰川灾害过程模拟结果，请调整模拟条件后重试</div>
+          <div id="no-ice-simulate-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无冰川灾害过程模拟结果，请调整模拟条件后重试</div>
         </div>
       </div>
     </div>
@@ -455,10 +459,10 @@
           <option value="">-- 请选择冻土模型 --</option>
         </select>
 
-        <label for="permafrost-simulate-start-date">模拟起始日期：</label>
+        <label for="permafrost-simulate-start-date">模拟起始日期</label>
         <input type="date" id="permafrost-simulate-start-date" value="2024-01-01" />
 
-        <label for="permafrost-simulate-end-date">模拟结束日期：</label>
+        <label for="permafrost-simulate-end-date">模拟结束日期</label>
         <input type="date" id="permafrost-simulate-end-date" value="2024-12-31" />
 
         <button id="start-permafrost-simulate" class="btn btn-primary">
@@ -469,7 +473,7 @@
         <div id="permafrost-simulate-results" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
           <h3>冻土灾害过程模拟结果</h3>
           <table id="permafrost-simulate-result-table" style="width: 100%; border-collapse: collapse;">
-            <thead style="background-color: #f5f5f5;">
+            <thead style="background-color: rgba(148, 163, 184, 0.10);">
               <!-- 表头通过JS动态生成 -->
             </thead>
             <tbody>
@@ -477,7 +481,7 @@
             </tbody>
           </table>
           <!-- 无结果时的提示 -->
-          <div id="no-permafrost-simulate-result-tip" style="display: none; color: #666; padding: 10px 0;">暂无冻土灾害过程模拟结果，请调整模拟条件后重试</div>
+          <div id="no-permafrost-simulate-result-tip" style="display: none; color: #94a3b8; padding: 10px 0;">暂无冻土灾害过程模拟结果，请调整模拟条件后重试</div>
         </div>
       </div>
     </div>
@@ -592,8 +596,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-temp-var" value="temperature_2m_max"> 日最高温</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-temp-query">查询</button>
@@ -615,8 +619,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-precip-var" value="total_precipitation_max"> 日最大降水</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-precip-query">查询</button>
@@ -725,10 +729,10 @@
         <option value="">-- 请选择洪水阈值 --</option>
       </select>
 
-      <label for="flood-start-date-main">模拟起始日期：</label>
+      <label for="flood-start-date-main">模拟起始日期</label>
       <input type="date" id="flood-start-date-main" value="2024-01-01" />
 
-      <label for="flood-end-date-main">模拟结束日期：</label>
+      <label for="flood-end-date-main">模拟结束日期</label>
       <input type="date" id="flood-end-date-main" value="2024-12-31" />
 
       <div style="margin-top: 15px;">
@@ -738,10 +742,10 @@
       </div>
 
       <!-- 洪水淹没结果区域 -->
-      <div id="flood-results-main" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+      <div id="flood-results-main" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(148, 163, 184, 0.16);">
         <h3>洪水淹没结果</h3>
         <table id="flood-result-table-main" style="width: 100%; border-collapse: collapse;">
-          <thead style="background-color: #f5f5f5;">
+          <thead style="background-color: rgba(148, 163, 184, 0.10);">
             <!-- 表头通过JS动态生成 -->
           </thead>
           <tbody>
@@ -749,7 +753,7 @@
           </tbody>
         </table>
         <!-- 无结果时的提示 -->
-        <div id="no-flood-result-tip-main" style="display: none; color: #666; padding: 10px 0;">暂无洪水淹没结果，请先进行分析</div>
+        <div id="no-flood-result-tip-main" style="display: none; color: #94a3b8; padding: 10px 0;">暂无洪水淹没结果，请先进行分析</div>
       </div>
     </div>
   </div>
@@ -813,8 +817,8 @@
   <script src="js/ui-components.js"></script>
   <script src="js/geotiff.js"></script>
   <script src="js/main.js?v=20261128load1"></script>
-  <script src="js/simulate.js?v=20261128legend3"></script>
-  <script src="js/geotiff-render.js"></script>
+  <script src="js/simulate.js?v=20261211player4"></script>
+  <script src="js/geotiff-render.js?v=20261211glass1"></script>
   <script src="js/meteo-query.js"></script>
   
   <script>

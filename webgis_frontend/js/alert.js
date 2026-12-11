@@ -677,7 +677,7 @@ class AlertLayerManager {
         const legend = document.createElement('div');
         legend.id = 'risk-legend';
         // 默认贴左 16px（与图层管理悬浮岛面板一致）；随后按面板真实视口左坐标精确对齐
-        legend.style.cssText = 'position:absolute;bottom:30px;left:16px;padding:10px 12px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4);z-index:10;font-size:12px;min-width:60px;max-width:80px;';
+        legend.style.cssText = 'position:absolute;bottom:30px;left:16px;padding:8px 10px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.4);z-index:10;font-size:12px;min-width:54px;max-width:74px;';
         let title = '', rows = '';
         const spanStyle = 'display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid rgba(255,255,255,0.3);';
         // 图例顺序：从下到上由低到高（顶部为高，底部为低），故渲染时倒序排列
@@ -751,115 +751,8 @@ function showToast(msg, type) {
     toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 3200);
 }
 
-// ==================== ECharts 风险评估结果面板 ====================
-let _riskChart = null;
-let _riskChartData = null;   // 当前弹窗的等级统计（含各维度 *_share 占比）
-let _riskChartDim = 'gdp';  // 当前饼图展示维度（面积维度已移除：相对分级下各等级面积恒≈20%，无信息量）
+// ==================== 风险评估结果面板 ====================
 let _lastModalArgs = null;   // 最近一次弹窗参数，用于最小化后重新打开
-
-// 环形图可选维度（与后端 level_stats 的 *_share 字段对应）
-// 注：已移除「面积」维度——风险等级为相对分位数分级，各等级面积恒≈20%，面积环无信息量。
-const RISK_SHARE_DIMS = [
-    { key: 'gdp',       name: 'GDP' },
-    { key: 'pop',       name: '人口' },
-    { key: 'arable',    name: '耕地' },
-    { key: 'grain',     name: '粮食' },
-    { key: 'livestock', name: '牲畜' },
-];
-
-// 取某等级在指定维度下的占比值（缺失/NaN 记为 0）
-function _riskPieValue(dim, lv) {
-    const v = lv[dim + '_share'];
-    return (v != null && !isNaN(v)) ? v : 0;
-}
-
-// 维度是否可用（该维度下至少存在一个等级占比 > 0）
-function _dimAvailable(dim) {
-    return !!( _riskChartData && _riskChartData.some(l => {
-        const v = l[dim + '_share'];
-        return v != null && !isNaN(v) && v > 0;
-    }));
-}
-
-// 构建维度切换按钮（覆盖全部相关维度，不可用者禁用）
-function _buildChartToggle() {
-    const box = document.getElementById('risk-chart-toggle');
-    if (!box) return;
-    box.innerHTML = '';
-    RISK_SHARE_DIMS.forEach(d => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'risk-chart-toggle-btn' + (d.key === _riskChartDim ? ' active' : '');
-        btn.dataset.dim = d.key;
-        btn.textContent = d.name;
-        box.appendChild(btn);
-    });
-}
-
-// 渲染风险等级占比环形图（依据当前维度，扇区=风险等级，数值=该维度在等级内的占比）
-function _renderRiskPie() {
-    const chartBox = document.getElementById('risk-chart');
-    if (!chartBox || !_riskChartData) return;
-
-    const dimMeta = RISK_SHARE_DIMS.find(d => d.key === _riskChartDim) || RISK_SHARE_DIMS[0];
-
-    if (_riskChart) { _riskChart.dispose(); _riskChart = null; }
-    _riskChart = echarts.init(chartBox);
-
-    // 仅展示占比 > 0 的等级，避免空扇区；扇区颜色沿用风险等级配色
-    const pieData = _riskChartData
-        .map(l => ({ name: l.name, value: _riskPieValue(_riskChartDim, l), color: l.color }))
-        .filter(d => d.value > 0);
-
-    _riskChart.setOption({
-        backgroundColor: 'transparent',
-        title: {
-            text: dimMeta.name,
-            left: 'center', top: 6,
-            textStyle: { color: '#e2e8f0', fontSize: 15, fontWeight: 500 },
-        },
-        tooltip: {
-            trigger: 'item',
-            formatter: (p) => `${p.name}（${dimMeta.name}）：${p.value}%`,
-            backgroundColor: 'rgba(15,23,42,0.92)',
-            borderColor: 'rgba(255,255,255,0.15)',
-            textStyle: { color: '#fff' },
-        },
-        legend: {
-            bottom: 2, left: 'center',
-            textStyle: { color: '#cbd5e1', fontSize: 11 },
-            itemWidth: 12, itemHeight: 12,
-        },
-        series: [{
-            type: 'pie',
-            radius: ['46%', '70%'],
-            center: ['50%', '50%'],
-            avoidLabelOverlap: true,
-            itemStyle: { borderColor: 'rgba(15,23,42,0.65)', borderWidth: 2 },
-            label: { color: '#e2e8f0', fontSize: 11, formatter: (p) => `${p.name}\n${p.value}%` },
-            labelLine: { length: 10, length2: 10, lineStyle: { color: '#94a3b8' } },
-            emphasis: { scale: true, scaleSize: 6, label: { fontSize: 12, fontWeight: 500 } },
-            data: pieData.map(d => ({ name: d.name, value: d.value, itemStyle: { color: d.color } })),
-        }],
-    });
-    _riskChart.resize();
-}
-
-// 同步切换按钮高亮与可用状态（不可用维度禁用，并在当前维度失效时回退）
-function _setRiskChartToggle() {
-    if (!_riskChartData) return;
-    if (!_dimAvailable(_riskChartDim)) {
-        const firstAvail = RISK_SHARE_DIMS.find(d => _dimAvailable(d.key));
-        if (firstAvail) _riskChartDim = firstAvail.key;
-    }
-    document.querySelectorAll('#risk-chart-toggle .risk-chart-toggle-btn').forEach(btn => {
-        const d = RISK_SHARE_DIMS.find(x => x.key === btn.dataset.dim);
-        const avail = d ? _dimAvailable(d.key) : false;
-        btn.classList.toggle('active', btn.dataset.dim === _riskChartDim);
-        btn.disabled = !avail;
-        btn.title = (d && !avail) ? `${d.name}数据不可用（该维度无匹配县域汇总）` : '';
-    });
-}
 
 function _showRiskReopenBtn() {
     const btn = document.getElementById('risk-modal-reopen');
@@ -924,42 +817,19 @@ function downloadRiskTif() {
     UI.downloadUrl(data.risk_tif_url, data.risk_tif_url.split('/').pop());
 }
 
-// 导出：将整个结果弹窗（评分环/概要/关键指标/环形图/风险提示）保存为 PNG
+// 导出：将整个结果弹窗（评分环/概要/关键指标/风险提示）保存为 PNG
 async function exportRiskChartPng() {
     const modal = document.getElementById('risk-result-modal');
     if (!modal) { UI.showAlert('未找到结果弹窗', 'warning'); return; }
 
-    // 兜底：截图库未加载时，仅导出当前环形图（旧行为，保证功能不崩）
     if (typeof domtoimage === 'undefined') {
-        if (_riskChart) {
-            const url = _riskChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
-            UI.downloadUrl(url, '风险评估图表_' + new Date().toISOString().slice(0, 10) + '.png');
-        } else {
-            UI.showAlert('截图组件未加载，且无图表可导出', 'warning');
-        }
+        UI.showAlert('截图组件未加载，暂无法导出 PNG', 'warning');
         return;
     }
 
     if (typeof UI !== 'undefined' && UI.toast) UI.toast('正在生成 PNG…', 'info');
 
-    // ① 把 ECharts 环形图画布替换为静态图片：foreignObject 下 cloneNode 不会复制 canvas 像素，须提前转图，否则导出空白
-    const chartEl = _riskChart ? _riskChart.getDom() : null;
-    let chartImg = null, chartCanvas = null;
-    if (chartEl) {
-        try {
-            const url = _riskChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
-            chartImg = document.createElement('img');
-            chartImg.src = url;
-            chartImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;';
-            chartImg.className = 'risk-chart-snapshot';
-            chartCanvas = chartEl.querySelector('canvas');
-            if (chartCanvas) chartCanvas.style.visibility = 'hidden';
-            chartEl.style.position = 'relative';
-            chartEl.appendChild(chartImg);
-        } catch (e) { chartImg = null; }
-    }
-
-    // ② 暂存并放开弹窗的固定定位/滚动限制，确保完整捕获（含超出 88vh 的部分）
+    // 暂存并放开弹窗的固定定位/滚动限制，确保完整捕获（含超出可视高度的部分）
     const prev = {
         position: modal.style.position, top: modal.style.top, left: modal.style.left,
         transform: modal.style.transform, maxHeight: modal.style.maxHeight, overflow: modal.style.overflow
@@ -982,10 +852,6 @@ async function exportRiskChartPng() {
         console.error('导出 PNG 失败', e);
         UI.showAlert('导出 PNG 失败：' + (e && e.message ? e.message : e), 'danger');
     } finally {
-        // ③ 还原现场
-        if (chartImg && chartImg.parentNode) chartImg.parentNode.removeChild(chartImg);
-        if (chartCanvas) chartCanvas.style.visibility = '';
-        if (chartEl) chartEl.style.position = '';
         Object.assign(modal.style, prev);
     }
 }
@@ -1191,23 +1057,15 @@ function showRiskResultModal(data, startDate, endDate, basinText) {
     // ④ 风险提示与建议
     tipsBox.innerHTML = _buildRiskTips(data, grade);
 
-    // 先显示弹窗，再初始化图表（否则容器不可见时 ECharts 宽度为 0，图不显示）
+    // 显示弹窗
     modal.classList.add('active');
     overlay.classList.add('active');
     _hideRiskReopenBtn();
-
-    // 记录当前等级数据并重置为默认维度（面积维度已移除），构建维度切换按钮后渲染饼图
-    _riskChartData = s.levels || [];
-    _riskChartDim = 'gdp';
-    _buildChartToggle();
-    _setRiskChartToggle();
-    _renderRiskPie();
 }
 
 function hideRiskResultModal() {
     document.getElementById('risk-result-modal').classList.remove('active');
     document.getElementById('risk-result-overlay').classList.remove('active');
-    if (_riskChart) { _riskChart.dispose(); _riskChart = null; }
     if (_lastModalArgs) _showRiskReopenBtn();
 }
 
@@ -1300,18 +1158,6 @@ function _makeRiskModalDraggable() {
     if (reopenBtn) reopenBtn.addEventListener('click', () => {
         if (_lastModalArgs) showRiskResultModal(..._lastModalArgs);
     });
-
-    // 饼图维度切换（事件委托，兼容动态生成的按钮）
-    const toggleBox = document.getElementById('risk-chart-toggle');
-    if (toggleBox) {
-        toggleBox.addEventListener('click', (e) => {
-            const btn = e.target.closest('.risk-chart-toggle-btn');
-            if (!btn || btn.disabled) return;
-            _riskChartDim = btn.dataset.dim;
-            _setRiskChartToggle();
-            _renderRiskPie();
-        });
-    }
 
     const exportCsvBtn = document.getElementById('risk-export-csv');
     const downloadTifBtn = document.getElementById('risk-download-tif');

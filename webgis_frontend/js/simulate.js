@@ -583,15 +583,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const legendDiv = document.createElement('div');
         legendDiv.className = 'ol-legend';
         Object.assign(legendDiv.style, {
-            background: '#1e293b',
+            background: 'rgba(15, 26, 44, 0.62)',
+            backdropFilter: 'blur(18px) saturate(140%)',
             padding: '8px',
             fontSize: '12px',
-            border: '1px solid #334155',
+            border: '1px solid rgba(148, 163, 184, 0.16)',
             position: 'absolute',
             bottom: '25px',
             left: '150px',
-            width: '150px',
-            maxWidth: '150px',
+            /* 框宽比内容略收一点（150 → 142），让图例外框贴合档位行，不再显得空边 */
+            width: '142px',
+            maxWidth: '142px',
             // 不设 maxHeight：由 16 档内容决定高度，避免滚动条
             minHeight: '398px',   // 16 档 + 标题的完整高度，保证三个功能图例高度统一
             overflow: 'visible',
@@ -1092,21 +1094,21 @@ window.loadGeoTiffLayer = async function(filePath, variable, date) {
                         bottom: 30px;
                         left: 50%;
                         transform: translateX(-50%);
-                        background: rgba(0, 0, 0, 0.85);
+                        background: rgba(15, 26, 44, 0.62);
                         border-radius: 12px;
-                        padding: 8px 16px;
+                        padding: 7px 14px;
                         display: flex;
                         align-items: center;
                         gap: 12px;
                         z-index: 1000;
-                        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-                        backdrop-filter: blur(10px);
-                        border: 1px solid rgba(255,255,255,0.1);
+                        box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+                        backdrop-filter: blur(18px) saturate(140%);
+                        border: 1px solid rgba(148, 163, 184, 0.16);
                     }
                     #video-player-controls .control-btn {
                         background: transparent;
                         border: none;
-                        color: white;
+                        color: #dbeafe;
                         cursor: pointer;
                         font-size: 16px;
                         padding: 6px 10px;
@@ -1114,15 +1116,18 @@ window.loadGeoTiffLayer = async function(filePath, variable, date) {
                         transition: all 0.2s;
                     }
                     #video-player-controls .control-btn:hover {
-                        background: rgba(255,255,255,0.1);
+                        background: rgba(148, 163, 184, 0.14);
                     }
                     #video-player-controls .control-btn.play-btn {
-                        font-size: 24px;
-                        padding: 8px 14px;
-                        background: #4ade80;
+                        font-size: 20px;
+                        padding: 6px 12px;
+                        background: rgba(148, 163, 184, 0.12);
+                        border: 1px solid rgba(148, 163, 184, 0.18);
+                        color: #eaf6ff;
                     }
                     #video-player-controls .control-btn.play-btn:hover {
-                        background: #16a34a;
+                        background: rgba(148, 163, 184, 0.20);
+                        border-color: rgba(148, 163, 184, 0.30);
                     }
                     #video-player-controls .progress-container {
                         flex: 1;
@@ -1135,13 +1140,13 @@ window.loadGeoTiffLayer = async function(filePath, variable, date) {
                     }
                     #video-player-controls .progress-bar {
                         height: 100%;
-                        background: #4ade80;
+                        background: linear-gradient(90deg, #38bdf8, #bae6fd);
                         border-radius: 3px;
                         width: 0%;
                         transition: width 0.1s;
                     }
                     #video-player-controls .progress-container:hover .progress-bar {
-                        background: #86efac;
+                        background: linear-gradient(90deg, #7dd3fc, #e0f2fe);
                     }
                     #video-player-controls .time-display {
                         color: rgba(255,255,255,0.8);
@@ -1150,16 +1155,16 @@ window.loadGeoTiffLayer = async function(filePath, variable, date) {
                         text-align: center;
                     }
                     #video-player-controls .speed-select {
-                        background: rgba(255,255,255,0.1);
-                        border: 1px solid rgba(255,255,255,0.2);
-                        color: white;
-                        border-radius: 4px;
+                        background: rgba(148, 163, 184, 0.12);
+                        border: 1px solid rgba(148, 163, 184, 0.22);
+                        color: #eaf6ff;
+                        border-radius: 6px;
                         padding: 4px 8px;
                         font-size: 12px;
                         cursor: pointer;
                     }
                     #video-player-controls .speed-select option {
-                        background: #1e293b;
+                        background: rgba(15, 26, 44, 0.95);
                         color: white;
                     }
                     #video-player-controls .date-display {

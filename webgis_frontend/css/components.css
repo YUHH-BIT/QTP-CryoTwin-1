@@ -5,7 +5,7 @@
 
 /* ---------- 通用卡片 ---------- */
 .ui-card {
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(19, 31, 51, 0.92));
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.45), rgba(19, 31, 51, 0.55));
   border: 1px solid var(--sidebar-border);
   border-radius: 12px;
   padding: 18px 20px;
@@ -250,7 +250,7 @@
   position: absolute;
   inset: 9px;
   border-radius: 50%;
-  background: #131f33;
+  background: rgba(15, 26, 44, 0.55);
 }
 .ui-ring-inner {
   position: relative;
@@ -308,7 +308,8 @@
   gap: 10px;
   padding: 12px 16px;
   border-radius: 10px;
-  background: rgba(19, 31, 51, 0.96);
+  background: rgba(15, 26, 44, 0.82);
+  backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid var(--sidebar-border);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   color: var(--text-primary);
@@ -359,8 +360,8 @@
 .ui-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 20, 36, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 6, 23, 0.35);
+  backdrop-filter: blur(12px);
   z-index: 9500;
   display: flex;
   align-items: center;
@@ -372,13 +373,13 @@
 .ui-modal-overlay.active { opacity: 1; pointer-events: auto; }
 
 .ui-modal {
-  width: 420px;
+  width: 340px;
   max-width: calc(100vw - 40px);
   /* 与侧栏/顶栏同一套玻璃材质：半透明深蓝 + 20px 背景模糊 */
   background: var(--glass-modal, rgba(15, 26, 44, 0.9));
   backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
   border: 1px solid var(--sidebar-border);
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 30px var(--ice-glow);
   transform: translateY(16px) scale(0.96);
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
@@ -390,7 +391,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--sidebar-border);
 }
 .ui-modal-title {
@@ -417,7 +418,7 @@
 .ui-modal-close:hover { color: #f87171; background: rgba(239, 68, 68, 0.12); }
 
 .ui-modal-body {
-  padding: 18px 20px;
+  padding: 14px 16px;
   font-size: 14px;
   color: var(--text-primary);
   line-height: 1.7;
@@ -427,7 +428,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 14px 20px 18px;
+  padding: 12px 16px 14px;
 }
 
 /* ---------- 工具提示 ---------- */
@@ -441,7 +442,8 @@
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%) translateY(4px);
-  background: rgba(19, 31, 51, 0.98);
+  background: rgba(17, 26, 42, 0.88);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--sidebar-border);
   color: var(--ice-bright);
   font-size: 12px;

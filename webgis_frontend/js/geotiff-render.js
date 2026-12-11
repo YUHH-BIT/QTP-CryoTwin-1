@@ -138,10 +138,11 @@
     const div = document.createElement('div');
     div.className = 'ol-legend';
     Object.assign(div.style, {
-      background: '#1e293b',
+      background: 'rgba(15, 26, 44, 0.62)',
+      backdropFilter: 'blur(18px) saturate(140%)',
       padding: '8px',
       fontSize: '12px',
-      border: '1px solid #334155',
+      border: '1px solid rgba(148, 163, 184, 0.16)',
       position: 'absolute',
       bottom: '25px',
       left: '150px',

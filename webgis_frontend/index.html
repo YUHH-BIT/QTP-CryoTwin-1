@@ -9,12 +9,12 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 移除高德地图API引用 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261128fp" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
   <!-- UI 组件库样式 -->
-  <link rel="stylesheet" href="css/components.css?v=20261128a" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
   <!-- 使用多个CDN源确保Font Awesome加载成功 -->
   <link href="css/lib/font-awesome.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="css/command-palette.css?v=20261128nokbd" />
+  <link rel="stylesheet" href="css/command-palette.css?v=20261211glass4" />
 </head>
 <body>
   <!-- 加载遮罩层 -->
@@ -195,8 +195,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-temp-var" value="temperature_2m_max"> 日最高温</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-temp-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-temp-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-temp-query">查询</button>
@@ -218,8 +218,8 @@
               <label class="meteo-radio"><input type="radio" name="meteo-precip-var" value="total_precipitation_max"> 日最大降水</label>
             </div>
             <div class="meteo-row">
-              <label>起：<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
-              <label>止：<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
+              <label>起<input type="date" id="meteo-precip-start" value="2024-06-01"></label>
+              <label>止<input type="date" id="meteo-precip-end" value="2024-06-07"></label>
             </div>
             <div class="meteo-row">
               <button type="button" class="meteo-btn" id="meteo-precip-query">查询</button>
@@ -350,7 +350,7 @@
   <script src="js/main.js?v=20261128load1"></script>
   <!-- 气象水文栅格查询：geotiff 解码 + 自包含渲染 + 查询交互（顺序依赖） -->
   <script src="js/geotiff.js"></script>
-  <script src="js/geotiff-render.js"></script>
+  <script src="js/geotiff-render.js?v=20261211glass1"></script>
   <script src="js/meteo-query.js"></script>
   <script src="js/auth-modal.js?v=20261128d"></script>
   <script src="js/user-menu.js?v=20261128r"></script>
