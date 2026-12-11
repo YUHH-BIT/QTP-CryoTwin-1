@@ -33,7 +33,8 @@
       position: fixed; top: 50%; left: 50%;
       transform: translate(-50%, -50%);
       width: 820px; max-width: 94vw; max-height: 88vh; overflow: auto;
-      background: var(--rhs-surface, #1e293b);
+      background: var(--glass-modal, rgba(15, 26, 44, 0.9));
+      backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
       border: 1px solid var(--rhs-line-2, #334155);
       border-radius: 10px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
       z-index: 2000; display: none;

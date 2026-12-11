@@ -374,7 +374,9 @@
 .ui-modal {
   width: 420px;
   max-width: calc(100vw - 40px);
-  background: linear-gradient(180deg, #1b2840 0%, #131f33 100%);
+  /* 与侧栏/顶栏同一套玻璃材质：半透明深蓝 + 20px 背景模糊 */
+  background: var(--glass-modal, rgba(15, 26, 44, 0.9));
+  backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
   border: 1px solid var(--sidebar-border);
   border-radius: 16px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 30px var(--ice-glow);

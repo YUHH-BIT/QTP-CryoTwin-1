@@ -39,6 +39,16 @@
   --panel-width: 360px;
   --map-height: calc(100vh - var(--nav-height));
 
+  /* ---------- 玻璃表面透明度体系（2026-12-11） ----------
+     按「离地图内容越近越通透、越要承载密集文字越实」取值：
+       控件 0.55（搜索 / 登录） → 侧栏 0.84 → 顶栏 0.88 → 弹窗 0.90 → 菜单 0.95（下拉）
+     面板统一 18px 背景模糊、弹窗 20px，保证叠在卫星影像上文字仍可读。 */
+  --glass-panel: rgba(15, 26, 44, 0.84);
+  --glass-panel-blur: 18px;
+  --glass-panel-saturate: 140%;
+  --glass-modal: rgba(15, 26, 44, 0.90);
+  --glass-modal-blur: 20px;
+
   /* 灾害弹窗折叠分区：统一间距与命中热区（2026-12-09 popup48） */
   --pop-pad-x: 14px;
   --pop-gap-s: 6px;
@@ -48,7 +58,7 @@
 
   /* 签名渐变 */
   --grad-logo: linear-gradient(120deg, #7dd3fc 0%, #3b82f6 55%, #2563eb 100%);
-  --grad-topbar: linear-gradient(180deg, #16243d 0%, #0f1a2e 100%);
+  --grad-topbar: linear-gradient(180deg, rgba(16, 27, 47, 0.68) 0%, rgba(11, 21, 38, 0.64) 100%);
   --grad-accent-bar: linear-gradient(90deg, var(--ice), var(--primary));
 }
 
@@ -73,6 +83,8 @@ body {
 .topbar {
   height: var(--nav-height);
   background: var(--grad-topbar);
+  /* 顶栏也纳入玻璃体系：半透明深蓝 + 背景模糊，与侧栏/弹窗同一套材质 */
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: center;
@@ -185,16 +197,18 @@ body {
   box-shadow: 0 0 8px var(--primary-glow);
 }
 
-/* 导航链接 —— 「玻璃胶囊条」：整条半透明深色底 + 细描边，当前项实心渐变胶囊。
-   材质与右侧 cmd 搜索框同源（深色填充 + 1px 描边 + 内高光），整条顶栏语言统一。 */
+/* 导航链接 —— 无框悬浮式：整条导航不画容器，当前项用冰蓝短下划线标记。
+   原先「外层玻璃条 + 选中项实心渐变块」两层边框叠在一起，视觉上形成「框套框」；
+   这里只保留一层语义——选中下划线，导航直接浮在顶栏底色上，更干净。 */
 .topbar .nav-links {
   display: flex;
-  gap: 6px; /* 2026-11-28：2px 太挤，拉开让菜单项有呼吸感 */
-  background: rgba(30, 41, 59, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 11px;
-  padding: 4px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  gap: 2px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  /* 导航项左右内边距：下划线宽度按「整项宽度 − 两侧内边距」自适应，随文字长短伸缩。
+     窄屏媒体查询只改这个变量，padding 与下划线会一起变，不用两处同步维护。 */
+  --nav-pad-x: 16px;
   flex: 0 1 auto; /* 按内容自适应，不再平分整行；右侧留白给搜索栏 */
   min-width: 0;
   /* 左右 auto margin 平分「品牌区右侧 → 搜索区左侧」的空档，
@@ -206,16 +220,12 @@ body {
 .topbar .nav-links a:not(.dropdown-item) {
   color: #93a4bd;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   letter-spacing: 0.2px;
-  padding: 0 18px; /* 2026-11-28：12px→18px，导航条更舒展 */
-  border: 1px solid transparent; /* 占位，active 加描边时不产生尺寸抖动 */
-  /* 同心圆角：外层玻璃条 11px − padding 4px = 7px。
-     之前这里漏了圆角，只有窄屏媒体查询里补过 6px，
-     导致桌面宽度下 active 的蓝色渐变底、冰蓝描边、投影全是直角，与整条胶囊语言冲突。
-     ::before 用 border-radius: inherit，改这一处即可连渐变底一起圆掉。 */
-  border-radius: 7px;
+  padding: 0 var(--nav-pad-x);
+  border: none;
+  border-radius: 6px;
   box-sizing: border-box;
   /* 统一缓动曲线：ease-out-quad 质感，切换不突兀 */
   transition:
@@ -224,8 +234,8 @@ body {
     border-color 0.2s cubic-bezier(0.22, 0.61, 0.36, 1),
     box-shadow 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
   position: relative;
-  isolation: isolate; /* 让 ::before 的负 z-index 只在本项内层叠，不跑到玻璃条后面 */
-  overflow: hidden;
+  isolation: isolate; /* 让 ::before 的层叠只在本项内，不干扰相邻项 */
+  overflow: visible;
   white-space: nowrap;
   flex: 0 0 auto; /* 每项贴合文字宽度 */
   text-align: center;
@@ -236,25 +246,36 @@ body {
   height: 32px;
 }
 
-/* 当前项的渐变底：渐变本身无法插值，用独立图层做 opacity/scale 过渡实现平滑淡入 */
+/* 当前项标记：底部下划线，宽度随文字自适应（左侧到右侧内边距边线），两端淡出 + 柔光。
+   用独立图层做 opacity/scale 过渡，切换时是「线由中间展开」而不是整块闪入。 */
 .topbar .nav-links a:not(.dropdown-item)::before {
   content: '';
   position: absolute;
-  inset: 0;
+  left: var(--nav-pad-x);
+  right: var(--nav-pad-x);
+  bottom: 2px;
   z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.38), rgba(37, 99, 235, 0.26));
+  width: auto;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0), #7dd3fc 30%, #bae6fd 70%, rgba(125, 211, 252, 0));
+  box-shadow: 0 0 8px rgba(125, 211, 252, 0.55);
   opacity: 0;
-  transform: scale(0.94);
+  transform: scaleX(0.4);
   transition:
     opacity 0.22s cubic-bezier(0.22, 0.61, 0.36, 1),
     transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
 }
 
+/* 下拉触发项：右侧收进小箭头宽度，下划线只覆盖文字，不被箭头带偏 */
+.topbar .nav-links a.dropdown-toggle::before {
+  right: calc(var(--nav-pad-x) + 16px);
+}
+
 .topbar .nav-links a:not(.dropdown-item).active::before {
   opacity: 1;
-  transform: scale(1);
+  transform: scaleX(1);
 }
 
 /* 下拉菜单样式 */
@@ -283,10 +304,10 @@ body {
 /* 下拉展开时箭头旋转 180° 并高亮 */
 .dropdown-container:has(.dropdown-menu.active) .dropdown-toggle::after {
   transform: rotate(180deg);
-  color: var(--primary);
+  color: var(--ice);
 }
 
-/* 下拉面板 —— 与导航胶囊条同一材质：深色玻璃 + 1px 描边 + 内高光。
+/* 下拉面板 —— 与右侧搜索胶囊同一材质：深色玻璃 + 1px 描边 + 内高光。
    原样式有三个毛病：① 顶部小箭头写死 left:22px，和触发项对不齐、描边还在拐角处留缺口；
    ② 悬停时 padding-left 从 14 跳到 20，文字整体右移像在抖；③ 悬停是横向渐变、选中是左侧粗条，
    两套语言互相打架。这里统一成「淡填充 + 左侧细指示条」。 */
@@ -345,13 +366,13 @@ body {
 .dropdown-item {
   display: flex;
   align-items: center;
-  padding: 7px 11px;
+  padding: 8px 12px;
   border-radius: 8px;
   color: #b6c4d8;
   text-decoration: none;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
   position: relative;
   white-space: nowrap;
   transition:
@@ -383,9 +404,8 @@ body {
   color: #eef4fb;
 }
 
-/* 当前所在分类：淡蓝填充 + 冰蓝文字 + 实心指示条 */
+/* 当前所在分类：只提亮文字 + 左侧实心指示条，不再铺淡蓝填充块（与一级导航的单层指示呼应） */
 .dropdown-item.active {
-  background-color: rgba(59, 130, 246, 0.16);
   color: #9ddcff;
   font-weight: 600;
 }
@@ -395,32 +415,38 @@ body {
   box-shadow: 0 0 7px rgba(125, 211, 252, 0.5);
 }
 
-.dropdown-item.active:hover {
-  background-color: rgba(59, 130, 246, 0.22);
+/* 键盘聚焦：与顶栏导航、身份区共用同一套冰蓝描边 */
+.dropdown-item:focus-visible {
+  outline: 2px solid rgba(125, 211, 252, 0.55);
+  outline-offset: -2px;
+  border-radius: 8px;
 }
 
-/* 当前选中：实心渐变胶囊 + 冰蓝描边 + 内高光（渐变底由 ::before 提供并淡入，这里只管描边与阴影） */
+/* 当前选中：只提亮文字 + 柔光，下划线由 ::before 负责，不再画任何底框/描边 */
 .topbar .nav-links a:not(.dropdown-item).active {
-  border-color: rgba(125, 211, 252, 0.32);
   color: #eaf6ff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 2px 10px rgba(37, 99, 235, 0.22);
-  transform: none;
+  text-shadow: 0 0 12px rgba(125, 211, 252, 0.28);
 }
 
-.topbar .nav-links a:not(.dropdown-item).active::after {
-  content: none;
-}
-
+/* 悬停：文字提亮，并让下划线以低透明度预览，不出现悬停底色块 */
 .topbar .nav-links a:not(.dropdown-item):hover:not(.active) {
-  background-color: rgba(148, 163, 184, 0.12);
+  background-color: transparent;
   color: #e6edf7;
 }
 
+.topbar .nav-links a:not(.dropdown-item):hover:not(.active)::before {
+  opacity: 0.4;
+  transform: scaleX(0.8);
+}
+
 .topbar .nav-links a:not(.dropdown-item):focus-visible {
-  outline: 1px solid rgba(125, 211, 252, 0.55);
-  outline-offset: 1px;
+  outline: 2px solid var(--ice);
+  outline-offset: 2px;
+}
+
+/* 选中的下拉触发项：小箭头同步提亮为冰蓝，避免白字配灰箭头 */
+.topbar .nav-links a.active.dropdown-toggle::after {
+  color: rgba(186, 230, 253, 0.9);
 }
 
 /* 用户区域样式 */
@@ -854,11 +880,13 @@ body {
 
 /* 已统一到上方的导航栏样式中 */
 
+/* 地图铺满整个视口，向上延伸到顶栏下方；
+   顶栏以 z-index:100 + 半透明玻璃浮在地图之上，透出模糊的地图底色。 */
 #map {
   width: 100vw;
-  height: var(--map-height);
+  height: 100vh;
   position: absolute;
-  top: var(--nav-height);
+  top: 0;
   left: 0;
   z-index: 1;
   background: #0f172a;
@@ -872,13 +900,13 @@ position: absolute;
   left: 16px; /* 悬浮岛：四周留白，不贴边 */
   width: 320px;
   max-height: calc(100vh - var(--nav-height) - 32px);
-  background: rgba(18, 30, 50, 0.9);
+  background: var(--glass-panel);
   border: 1px solid rgba(125, 211, 252, 0.12);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.2);
   z-index: 25;
   padding: 14px 16px 16px;
   transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   border-radius: 16px; /* 大圆角悬浮卡片 */
   overflow-y: auto;
 }
@@ -939,7 +967,8 @@ position: absolute;
   height: 44px;
   border-radius: 50%;
   border: 1px solid rgba(125, 211, 252, 0.25);
-  background: rgba(18, 30, 50, 0.92);
+  background: var(--glass-panel);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   color: #7dd3fc;
   font-size: 16px;
   cursor: pointer;
@@ -974,8 +1003,8 @@ position: absolute;
   z-index: 30;
   padding: 20px;
   transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(12px);
-  background: rgba(30, 41, 59, 0.98);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
+  background: var(--glass-panel);
   overflow-y: auto;
   border-radius: 16px;
 }
@@ -999,8 +1028,8 @@ position: absolute;
   z-index: 30;
   padding: 20px;
   transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(12px);
-  background: rgba(30, 41, 59, 0.98);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
+  background: var(--glass-panel);
   overflow-y: auto;
   border-radius: 16px;
 }
@@ -1024,8 +1053,8 @@ position: absolute;
   z-index: 30;
   padding: 20px;
   transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(12px);
-  background: rgba(30, 41, 59, 0.98);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
+  background: var(--glass-panel);
   overflow-y: auto;
   border-radius: 16px;
 }
@@ -3877,7 +3906,9 @@ position: absolute;
 }
 
 .disaster-modal {
-  background: var(--sidebar-bg);
+  background: var(--glass-modal, rgba(15, 26, 44, 0.9));
+  backdrop-filter: blur(var(--glass-modal-blur, 20px)) saturate(140%);
+  border: 1px solid var(--sidebar-border);
   border-radius: 16px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
   width: 90%;
@@ -3966,8 +3997,8 @@ position: absolute;
   z-index: 30;
   padding: 20px;
   transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(12px);
-  background: rgba(30, 41, 59, 0.98);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
+  background: var(--glass-panel);
   overflow-y: auto;
   border-radius: 16px;
   /* 纵向弹性布局：大模型面板可占满剩余高度，输入框固定底部 */
@@ -5932,11 +5963,11 @@ body.rhs-v2 .decision-sidebar {
   max-height: calc(100vh - var(--nav-height) - 22px);
   box-sizing: border-box;
   padding: 12px;
-  background: var(--rhs-surface);
+  background: var(--glass-panel);
   border: 1px solid var(--rhs-line-2);
   border-radius: 10px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, .38);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -6169,7 +6200,8 @@ body.rhs-v2 .rhs-tab {
   display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 8px;
   border: 0; border-radius: 10px 0 0 10px;
-  background: linear-gradient(180deg, rgba(25, 39, 62, .97) 0%, rgba(15, 25, 43, .97) 100%);
+  background: linear-gradient(180deg, rgba(25, 39, 62, .9) 0%, rgba(15, 25, 43, .88) 100%);
+  backdrop-filter: blur(14px) saturate(140%);
   color: var(--mod);
   /* 左侧一条模块色内高光 + 顶部一道白色微光，代替外框线 */
   box-shadow:
@@ -6266,11 +6298,11 @@ body.rhs-v2 .sidepanel {
   width: var(--rhs-w);
   max-height: calc(100vh - var(--nav-height) - 22px);
   padding: 10px;
-  background: var(--rhs-surface);
+  background: var(--glass-panel);
   border: 1px solid var(--rhs-line-2);
   border-radius: 10px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, .38);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
   scrollbar-width: thin;
   scrollbar-color: rgba(125, 211, 252, .32) transparent;
   /* 收起状态与展开按钮沿用原规则：left:-340px + 44px 圆形图标钮，不改成竖标签 */
@@ -6567,7 +6599,7 @@ body.rhs-v2 .alert-sidebar [id$="result-table"] thead { background: var(--mod-so
 /* ---------- 风险评估结果弹窗：模块色贯穿（2026-11-27 18:09）----------
    样式源在 alert.html 内联 <style>，这里用 body.rhs-v2 提高特异性覆盖。
    .risk-tip-danger/warning/success 是风险等级的语义色，刻意不动。 */
-body.rhs-v2 .risk-result-modal { background: var(--rhs-surface); border-color: var(--rhs-line-2); }
+body.rhs-v2 .risk-result-modal { background: var(--glass-modal, rgba(15, 26, 44, 0.9)); border-color: var(--rhs-line-2); }
 body.rhs-v2 .risk-result-modal-header { border-bottom-color: var(--rhs-line); }
 body.rhs-v2 .risk-result-modal-title { color: var(--mod-ink); }
 body.rhs-v2 .risk-result-modal-sub { color: var(--rhs-ink-2); }
@@ -6880,7 +6912,7 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   .topbar .logo-name { font-size: 15.5px; }
   .topbar .logo-code { font-size: 10px; }
   .topbar .logo-img { width: 28px; height: 28px; }
-  .topbar .nav-links a:not(.dropdown-item) { padding: 0 10px; }
+  .topbar .nav-links { --nav-pad-x: 10px; }
 }
 
 @media (max-width: 1400px) {
@@ -6889,24 +6921,28 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   .topbar .logo-code { font-size: 9px; padding-left: 8px; margin-left: 8px; }
   .topbar .logo-img { width: 26px; height: 26px; margin-right: 8px; }
   .topbar .logo::before { height: 16px; margin-right: 9px; }
-  .topbar .nav-links { padding: 3px; border-radius: 9px; }
-  .topbar .nav-links a:not(.dropdown-item) { font-size: 12.5px; padding: 0 7px; height: 30px; border-radius: 6px; }
+  .topbar .nav-links { --nav-pad-x: 7px; }
+  .topbar .nav-links a:not(.dropdown-item) { font-size: 13.5px; height: 30px; border-radius: 6px; }
   .topbar .dropdown-toggle::after { margin-left: 4px; font-size: 9px; }
   .topbar .searchbar.cmd-mode input[type="search"] { width: 140px; font-size: 13px; }
+  /* 与搜索框同步降一档，右侧两枚胶囊字号保持一致 */
+  .topbar-user .tu-btn { font-size: 13px; }
 }
 
 @media (max-width: 1300px) {
   /* 1200 上下是临界区：品牌 + 代号 + 六个模块 + 搜索框刚好占满，再挤就贴上了 */
   .topbar .logo-name { font-size: 14px; }
   .topbar .logo-code { font-size: 9px; letter-spacing: 0.3px; padding-left: 7px; margin-left: 7px; }
-  .topbar .nav-links a:not(.dropdown-item) { font-size: 12.5px; padding: 0 6px; }
+  .topbar .nav-links { --nav-pad-x: 6px; }
+  .topbar .nav-links a:not(.dropdown-item) { font-size: 13px; }
   .topbar .searchbar.cmd-mode input[type="search"] { width: 120px; }
 }
 
 @media (max-width: 1180px) {
   .topbar .logo-name { font-size: 13.5px; letter-spacing: 0; }
   .topbar .logo-code { font-size: 8.5px; letter-spacing: 0.3px; }
-  .topbar .nav-links a:not(.dropdown-item) { font-size: 12.5px; padding: 0 6px; }
+  .topbar .nav-links { --nav-pad-x: 6px; }
+  .topbar .nav-links a:not(.dropdown-item) { font-size: 13px; }
   .topbar .searchbar.cmd-mode input[type="search"] { width: 110px; }
 }
 
@@ -6929,8 +6965,8 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   .topbar .logo-code { display: none; } /* 到这一步才真正放不下代号 */
   .topbar .logo::after { display: none; }
   /* 不能给 nav-links 设 overflow（会造成滚动容器），否则绝对定位的下拉菜单会被裁掉 */
-  .topbar .nav-links { overflow: visible; }
-  .topbar .nav-links a:not(.dropdown-item) { font-size: 12px; padding: 0 5px; }
+  .topbar .nav-links { overflow: visible; --nav-pad-x: 5px; }
+  .topbar .nav-links a:not(.dropdown-item) { font-size: 12.5px; }
   .topbar input[type="search"] { width: 120px; }
 }
 
@@ -7018,7 +7054,7 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
    不用固定宽度：那样已登录时头像左侧会永久多出 39px 留白。 */
 .topbar-user:empty { width: 34px; }
 
-/* 未登录 / 已登录共用胶囊：材质与 nav-links 玻璃条、搜索框同源 */
+/* 未登录 / 已登录共用胶囊：材质与搜索框同源 */
 .topbar-user .tu-btn {
   display: inline-flex;
   align-items: center;
@@ -7031,7 +7067,7 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: #cfe0f5;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -7103,7 +7139,9 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   z-index: 210;
   min-width: 192px;
   padding: 6px;
-  background: rgba(19, 31, 51, 0.98);
+  /* 与主导航下拉同一材质（菜单层 0.95 + 16px 模糊） */
+  background: rgba(17, 26, 42, 0.95);
+  backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid var(--sidebar-border);
   border-radius: 10px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
