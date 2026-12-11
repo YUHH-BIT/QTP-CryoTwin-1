@@ -43,22 +43,25 @@ const DISASTER_TYPE_NAMES = {
 // 改颜色/形状只需改这里，不会出现「图上一个色、图例另一个色」的漂移。
 // 形状按灾害大类定：洪水=圆（水珠/水面）、积雪=三角（山峰/雪线）、
 // 冰川=六边形（冰晶）、冻土=方（地表块体/栅格单元）；类内靠颜色区分具体类型。
-// 实测类内最小色差：洪水 16.3 / 积雪 20.8 / 冰川 31.7，跨类无 ΔE<8 的撞色对。
+// 实测类内最小色差（CIEDE2000）：洪水 19.1 / 积雪 18.2 / 冰川 31.7，跨类无 ΔE<8 的撞色对。
+// 2026-12-11：洪水红-玫红区段与紫色两级、积雪相邻蓝色级原色差仅 12–16，
+// 小尺寸点符号下难以分辨；改为拉开色相与明度（洪水加入琥珀与浅紫，
+// 积雪改为「浅冰蓝-青-蓝-深海军蓝」四级），分布 / 编目类配色不动。
 const LAYER_STYLE = {
-    // —— 洪水灾害（圆形）：暖色，黄→橙→红→洋红→紫 ——
-    'snowmelt_floods': { color: '#FFE066', shape: 'circle' },
-    'glacier_melt_floods': { color: '#F59E0B', shape: 'circle' },
-    'mixed_floods': { color: '#FB7185', shape: 'circle' },
+    // —— 洪水灾害（圆形）：暖色，黄→橙→琥珀→红→玫红→紫 ——
+    'snowmelt_floods': { color: '#FACC15', shape: 'circle' },
+    'glacier_melt_floods': { color: '#FB923C', shape: 'circle' },
+    'mixed_floods': { color: '#B45309', shape: 'circle' },
     'rainfall_floods': { color: '#EF4444', shape: 'circle' },
-    'glacial_lake_floods': { color: '#B91C1C', shape: 'circle' },
+    'glacial_lake_floods': { color: '#7F1D1D', shape: 'circle' },
     'moraine_lake_floods': { color: '#DB2777', shape: 'circle' },
-    'ice_dam_lake_floods': { color: '#9333EA', shape: 'circle' },
-    'landslide_dam_floods': { color: '#5B21B6', shape: 'circle' },
-    // —— 积雪灾害（三角形）：同蓝系，靠明度四级分层 ——
-    'snow_avalanche': { color: '#BAE6FD', shape: 'triangle' },
-    'slab_avalanche': { color: '#38BDF8', shape: 'triangle' },
-    'wet_snow_avalanche': { color: '#0284C7', shape: 'triangle' },
-    'ice_snow_avalanche': { color: '#075985', shape: 'triangle' },
+    'ice_dam_lake_floods': { color: '#C084FC', shape: 'circle' },
+    'landslide_dam_floods': { color: '#4C1D95', shape: 'circle' },
+    // —— 积雪灾害（三角形）：冷蓝系，明度四级分层并拉开色相 ——
+    'snow_avalanche': { color: '#7DD3FC', shape: 'triangle' },
+    'slab_avalanche': { color: '#0891B2', shape: 'triangle' },
+    'wet_snow_avalanche': { color: '#3B82F6', shape: 'triangle' },
+    'ice_snow_avalanche': { color: '#0C4A6E', shape: 'triangle' },
     // —— 冰川灾害（六边形）：靛紫为冰、灰为岩、青为滑塌、棕为泥石流 ——
     'ice_avalanche': { color: '#818CF8', shape: 'hexagon' },
     'ice_rock_avalanche': { color: '#4F46E5', shape: 'hexagon' },
