@@ -8,9 +8,9 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 移除高德地图API引用 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass31" />
   <!-- UI 组件库（statCard/badge/ring/btn/toast，统一评估模块视觉风格） -->
-  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass7" />
   <link rel="stylesheet" href="css/lib/air-datepicker.css?v=2" />
   <link rel="stylesheet" href="css/lib/air-datepicker-dark.css?v=20261211glass1" />
   <link rel="stylesheet" href="css/lib/tom-select.min.css?v=2" />
@@ -169,8 +169,8 @@
       width: 100%;
       box-sizing: border-box;
       padding: 14px 16px;
-      background: linear-gradient(135deg, rgba(30,41,59,0.9), rgba(19,31,51,0.95));
-      border: 1px solid var(--border-color);
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 10px;
     }
     .risk-hero-info { flex: 1; min-width: 0; }
@@ -182,8 +182,7 @@
       width: 100%;
       box-sizing: border-box;
       background: rgba(148, 163, 184, 0.07);
-      border: 1px solid var(--border-color);
-      border-left: 3px solid var(--primary);
+      border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 8px;
       padding: 12px 14px;
     }
@@ -246,9 +245,6 @@
     }
     .weight-method-opt:hover { color: var(--text-primary, #e6edf3); }
     .weight-method-opt.active { background: var(--primary); color: #fff; font-weight: 600; }
-    .alert-weight-entropy-note { font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin: 2px 0 6px; }
-    .alert-weight-entropy-note p { margin: 0 0 6px; padding-left: 8px; border-left: 2px solid rgba(59,130,246,0.5); }
-    .entropy-hybrid-note { font-size: 11px; color: var(--text-secondary); margin-top: 4px; opacity: 0.85; }
     .alert-weight-custom-panel {
       overflow: hidden; transition: max-height 0.28s ease, opacity 0.2s ease;
       max-height: 0; opacity: 0;
@@ -373,11 +369,6 @@
           <div class="alert-weight-method" id="flood-weight-method">
             <button type="button" class="weight-method-opt active" data-method="entropy">熵权·先验混合</button>
             <button type="button" class="weight-method-opt" data-method="custom">自定义</button>
-          </div>
-
-          <!-- 熵权法（默认显示）：评估后自动显示权重 -->
-          <div class="alert-weight-entropy-note" id="flood-weight-entropy-note">
-            <div class="alert-weight-sum" id="flood-entropy-readout"></div>
           </div>
 
           <!-- 自定义权重：二级展开面板 -->
@@ -902,7 +893,7 @@
       <!-- ④ 风险提示与建议 -->
       <div class="risk-tips" id="risk-tips"></div>
     </div>
-    <div class="risk-result-modal-footer" style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--border-color);flex-wrap:wrap;">
+    <div class="risk-result-modal-footer" style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid rgba(148,163,184,.16);flex-wrap:wrap;">
       <!-- ⑤ 操作引导 -->
       <button type="button" class="ui-btn ui-btn-primary" id="risk-go-simulate"><i class="fa fa-play-circle"></i> 前往灾害过程模拟</button>
       <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" id="risk-export-csv" title="导出等级统计与汇总为 CSV"><i class="fa fa-file-excel-o"></i> 导出统计CSV</button>
@@ -917,7 +908,7 @@
   <!-- 截图库：将 DOM 节点导出为 PNG（SVG foreignObject 方案，原生保留 conic-gradient/box-shadow 等现代 CSS） -->
   <script src="js/lib/dom-to-image-more.min.js"></script>
   <!-- 引入风险评估JS -->
-  <script src="js/alert.js?v=20261211glass1"></script>
+  <script src="js/alert.js?v=20261211glass5"></script>
   <script src="js/geotiff-render.js?v=20261211glass1"></script>
   <script src="js/meteo-query.js"></script>
   <script src="js/lib/air-datepicker.js?v=2"></script>

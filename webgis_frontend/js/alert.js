@@ -214,7 +214,6 @@ class AlertSidebarManager {
             const data = window.alertLayerManager.riskData;
             if (data && data.stats) {
                 if (data.meta) {
-                    _showEntropyReadout(data.meta);
                     // 缓存后端自动赋权结果，供"自定义"面板作为初值预填
                     lastAutoWeights = {
                         risk: data.meta.risk_weights || null,
@@ -370,8 +369,6 @@ function _updateWeightSum(group) {
 function initRiskWeightPanel() {
     const methodBox = document.getElementById('flood-weight-method');
     const customPanel = document.getElementById('flood-weight-custom-panel');
-    const entropyNote = document.getElementById('flood-weight-entropy-note');
-    const badge = document.getElementById('flood-weight-badge');
     if (!methodBox) return;
 
     const applyMethod = (method) => {
@@ -380,11 +377,6 @@ function initRiskWeightPanel() {
         });
         const isCustom = method === 'custom';
         if (customPanel) customPanel.classList.toggle('open', isCustom);
-        if (entropyNote) entropyNote.style.display = isCustom ? 'none' : '';
-        if (badge) {
-            badge.textContent = isCustom ? '自定义' : '熵权·先验混合';
-            badge.classList.toggle('custom', isCustom);
-        }
         // 进入自定义：若已评估过且用户未手动改过，则以自动赋权结果为初值
         if (isCustom && lastAutoWeights && !customWeightEdited) {
             _fillCustomFromAuto('risk');
@@ -937,23 +929,6 @@ function _computeRiskGrade(data) {
     const gradeLevel = Math.max(1, Math.min(5, Math.round(meanLevel)));
     const grade = levels.find(l => l.level === gradeLevel) || dominant || levels[0];
     return { meanLevel, score, gradeLevel, grade, dominant, absolute: false };
-}
-
-// 侧栏熵权法说明区：评估后回填客观赋权结果（仅 entropy 方法显示）
-function _showEntropyReadout(m) {
-    const box = document.getElementById('flood-entropy-readout');
-    if (!box) return;
-    if ((m.weight_method || 'entropy') !== 'entropy') { box.innerHTML = ''; return; }
-    const fmt = (o, defs) => defs
-        .filter(([k]) => o && typeof o[k] === 'number' && isFinite(o[k]))
-        .map(([k, label]) => `${label} ${(o[k] * 100).toFixed(0)}%`).join(' · ');
-    const rw = fmt(m.risk_weights, [['hazard', 'H'], ['exposure', 'E'], ['vulnerability', 'V']]);
-    const ew = fmt(m.exposure_weights, [['gdp', 'GDP'], ['pop', '人口'], ['arable', '耕地'], ['grain', '粮食'], ['livestock', '牲畜']]);
-    const prior = m.risk_prior_weights
-        ? fmt(m.risk_prior_weights, [['hazard', 'H'], ['exposure', 'E'], ['vulnerability', 'V']]) : null;
-    const alpha = (typeof m.risk_prior_strength === 'number') ? m.risk_prior_strength : null;
-    const note = (prior && alpha != null) ? `<div class="entropy-hybrid-note">熵权×AHP先验混合（先验 ${prior}；α=${alpha}）</div>` : '';
-    box.innerHTML = `<div>综合风险：${rw || '—'}</div><div>暴露度：${ew || '—'}</div>${note}`;
 }
 
 // ① 概要文案

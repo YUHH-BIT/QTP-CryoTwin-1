@@ -555,7 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 创建图例（从大到小排序，适配暗黑模式）
     function createLegend(variable, colorStops, minValue, maxValue) {
-        if (legendControl) map.removeControl(legendControl);
+        if (legendControl) legendControl.remove();
 
         const isRunoff = variable.toLowerCase().includes('runoff') || variable.toLowerCase().includes('flood') || variable.toLowerCase().includes('inundation') || variable.toLowerCase().includes('snowmelt');
 
@@ -581,34 +581,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // + overflow:visible（杜绝任何滚动条）+ 加宽档位行避免标签换行，
         // 三个功能图例高度一致且始终完整可见。
         const legendDiv = document.createElement('div');
-        legendDiv.className = 'ol-legend';
+        legendDiv.className = 'ol-legend sim-legend';
+        // 与风险评估页图例同一位置：贴屏幕左下角，左边缘对齐「图层管理」面板。
+        // 层级低于左侧栏（25）：面板展开时盖住图例，收起后图例自然露出，不必抢图层顺序
         Object.assign(legendDiv.style, {
-            background: 'rgba(15, 26, 44, 0.62)',
-            backdropFilter: 'blur(18px) saturate(140%)',
-            padding: '8px',
-            fontSize: '12px',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
             position: 'absolute',
-            bottom: '25px',
-            left: '150px',
-            /* 框宽比内容略收一点（150 → 142），让图例外框贴合档位行，不再显得空边 */
-            width: '142px',
-            maxWidth: '142px',
-            // 不设 maxHeight：由 16 档内容决定高度，避免滚动条
-            minHeight: '398px',   // 16 档 + 标题的完整高度，保证三个功能图例高度统一
-            overflow: 'visible',
-            boxSizing: 'border-box',
-            borderRadius: '8px',
-            color: '#e2e8f0',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+            bottom: '30px',
+            left: '16px',
+            zIndex: '10'
         });
 
         const title = document.createElement('div');
+        title.className = 'lg-title';
         title.textContent = displayVariable;
-        title.style.fontWeight = '600';
-        title.style.marginBottom = '6px';
-        title.style.textAlign = 'center';
-        title.style.color = '#93c5fd';
         legendDiv.appendChild(title);
 
         const effectiveMinValue = isRunoff ? Math.max(0, minValue) : minValue;
@@ -616,29 +601,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const numLegendItems = 16;
         const midCount = numLegendItems - 2;
 
-        // 小数位数（单位 mm）：实用精度到 0.01mm（2 位）已足够。
-        // 跨度大时按档宽自动降为 1 位或整数；不再为极小档宽把位数抬到 3~6 位——
-        // 毫米尺度下那是无意义精度（浮点噪声），且会让图例标签冗长、把 16 档撑高触发滚动条。
-        // 原「下界=0 时不显示成 0」的保护循环会让 0.toFixed(任意位) 恒≤0 而一路加到 6 位，已删除。
+        // 小数位数（单位 mm）：按档宽自适应，最多 4 位。
+        // 跨度极小时（如 0.55~0.56 分 14 档），只留 2 位会让相邻档都显示成「0.56 ~ 0.56」，
+        // 这里放宽到 4 位保证相邻档可区分；跨度大时自然回到 1~2 位。
         let decimalPlaces = 0;
         if (isRunoff) {
             const iv = (maxValue - effectiveMinValue) / midCount;
             decimalPlaces = iv > 0
-                ? Math.min(2, Math.max(0, Math.ceil(-Math.log10(iv))))
+                ? Math.min(4, Math.max(0, Math.ceil(-Math.log10(iv))))
                 : 0;
         }
 
         if (Math.abs(maxValue - effectiveMinValue) < 1e-10) {
             const row = document.createElement('div');
-            row.style.display = 'flex';
-            row.style.alignItems = 'center';
-            row.style.marginBottom = '8px';
+            row.className = 'lg-row';
 
             const colorBox = document.createElement('div');
-            colorBox.style.width = '28px';
-            colorBox.style.height = '14px';
-            colorBox.style.marginRight = '8px';
-            colorBox.style.border = '1px solid #475569';
+            colorBox.className = 'lg-swatch';
             const [r, g, b] = interpolateColor(0.5, colorStops);
             colorBox.style.background = `rgb(${r}, ${g}, ${b})`;
             row.appendChild(colorBox);
@@ -658,15 +637,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             for (let i = 0; i < numLegendItems; i++) {
                 const row = document.createElement('div');
-                row.style.display = 'flex';
-                row.style.alignItems = 'center';
-                row.style.marginBottom = '8px';
+                row.className = 'lg-row';
 
                 const colorBox = document.createElement('div');
-                colorBox.style.width = '28px';
-                colorBox.style.height = '14px';
-                colorBox.style.marginRight = '8px';
-                colorBox.style.border = '1px solid #475569';
+                colorBox.className = 'lg-swatch';
 
                 let t, label;
                 if (i === 0) {
@@ -709,8 +683,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        legendControl = new ol.control.Control({ element: legendDiv });
-        map.addControl(legendControl);
+        document.body.appendChild(legendDiv);
+        legendControl = legendDiv;
+        _alignLegendLeft(legendDiv);
+    }
+
+    // 图例左边缘与「图层管理」面板左边缘对齐（与风险评估页一致）：
+    // 面板展开时用真实视口左坐标；收起时落回 16px，避免贴屏幕边
+    function _alignLegendLeft(el) {
+        if (!el) return;
+        const sp = document.querySelector('.sidepanel:not(.collapsed)');
+        if (sp) {
+            const left = Math.round(sp.getBoundingClientRect().left);
+            el.style.left = Math.max(0, left) + 'px';
+        } else {
+            el.style.left = '16px';
+        }
     }
 
     // 绘制折线图（ECharts 实现，暗色冰冻圈主题）
@@ -830,7 +818,7 @@ window.loadGeoTiffLayer = async function(filePath, variable, date) {
     }
 
     if (legendControl) {
-        map.removeControl(legendControl);
+        legendControl.remove();
         legendControl = null;
     }
 

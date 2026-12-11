@@ -174,31 +174,20 @@
 
 .ui-stat-card {
   position: relative;
-  background: linear-gradient(160deg, rgba(30, 41, 59, 0.9), rgba(19, 31, 51, 0.95));
-  border: 1px solid var(--sidebar-border);
+  /* 液态玻璃：与侧栏内层卡片同一层淡底，不再用接近实色的深蓝渐变 */
+  background: rgba(148, 163, 184, 0.10);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 12px;
   padding: 14px 16px;
   overflow: hidden;
   transition: all 0.25s ease;
 }
 .ui-stat-card:hover {
-  border-color: rgba(59, 130, 246, 0.55);
+  border-color: rgba(148, 163, 184, 0.34);
   transform: translateY(-2px);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
 }
-/* 顶部彩色装饰条 */
-.ui-stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: var(--grad-accent-bar);
-  opacity: 0.85;
-}
-.ui-stat-card[data-accent="danger"]::before { background: linear-gradient(90deg, #f87171, #ef4444); }
-.ui-stat-card[data-accent="success"]::before { background: linear-gradient(90deg, #34d399, #10b981); }
-.ui-stat-card[data-accent="warning"]::before { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
-.ui-stat-card[data-accent="ice"]::before { background: linear-gradient(90deg, var(--ice), var(--primary)); }
+/* 顶部彩色装饰条已移除（2026-12-11 用户反馈彩线太丑），保留语义色文字即可 */
 
 .ui-stat-label {
   display: flex;

@@ -6432,7 +6432,6 @@ body.rhs-v2 .alert-weight-hint { border-left-width: 1px; border-radius: 4px; }
 /* 自定义权重面板补漏（2026-11-27 18:47）：开关复选框 / 合计数值 / 熵权说明竖线 / 小按钮 */
 body.rhs-v2 .alert-weight-toggle input { accent-color: var(--mod); }
 body.rhs-v2 .alert-weight-sum b { color: var(--mod-ink); }
-body.rhs-v2 .alert-weight-entropy-note p { border-left-color: var(--mod-line); }
 body.rhs-v2 .alert-weight-group .btn-small {
   background: rgba(148, 163, 184, .10); color: var(--mod-ink);
   border: 1px solid rgba(148, 163, 184, .22);
@@ -6452,8 +6451,6 @@ body.rhs-v2 .alert-weight-group-title {
 }
 body.rhs-v2 .alert-weight-sum,
 body.rhs-v2 .alert-weight-hint,
-body.rhs-v2 .alert-weight-entropy-note,
-body.rhs-v2 .entropy-hybrid-note,
 body.rhs-v2 .alert-analysis-item label {
   font-size: 11px; font-weight: 400; color: var(--rhs-ink-2); line-height: 1.55;
 }
@@ -6644,12 +6641,11 @@ body.rhs-v2 .risk-result-modal-title { color: var(--mod-ink); }
 body.rhs-v2 .risk-result-modal-sub { color: var(--rhs-ink-2); }
 body.rhs-v2 .risk-result-modal-close { color: var(--rhs-ink-2); }
 body.rhs-v2 .risk-result-modal-close:hover { color: var(--mod-ink); }
-body.rhs-v2 .risk-hero { border-color: var(--mod-line); }
+body.rhs-v2 .risk-hero { border-color: var(--rhs-line); }
 body.rhs-v2 .risk-hero-level { color: var(--rhs-ink-3); }
 body.rhs-v2 .risk-hero-summary { color: var(--rhs-ink); }
 body.rhs-v2 .risk-tips {
   background: var(--rhs-card); border-color: var(--rhs-line);
-  border-left: 3px solid var(--mod);
 }
 body.rhs-v2 .risk-tips-head { color: var(--mod-ink); }
 body.rhs-v2 .risk-tip-default { color: var(--rhs-ink-2); }
@@ -7248,3 +7244,215 @@ body.rhs-v2 input[type="range"]:focus { outline: none; }
   .topbar-user .tu-name { display: none; }
   .topbar input[type="search"] { width: 240px; }
 }
+
+/* ===== 洪水灾害风险评估侧栏：纵向压缩（2026-12-11） =====
+   该面板把「四项子模块 + 流域 + 模型 + 起止日期 + 权重方法 + 执行按钮」叠在一起，
+   默认高度接近 550px。这里把每一档的上下留白和控件高度各压 4~6px，
+   并把 TomSelect 控件的 min-height 压到 30px（原 34px），整体矮约 80px。
+   注意：必须放在文件末尾，才能压过前面同特异性的 !important 规则。 */
+body.rhs-v2 .alert-sidebar { padding: 10px; }
+body.rhs-v2 .alert-sidebar .alert-sidebar-header { margin-bottom: 8px; }
+body.rhs-v2 .alert-sidebar .flood-submodule-tabs {
+  margin-bottom: 8px;
+  /* 四个子模块回到一行（2×2 会多占一行 ~32px 高度），按等分列排布 */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+body.rhs-v2 .alert-sidebar .flood-submodule-tabs .tab-btn {
+  padding: 4px 2px; white-space: nowrap; text-align: center;
+}
+body.rhs-v2 .alert-sidebar .alert-category-sidebar-content > label,
+body.rhs-v2 .alert-sidebar .flood-submodule-content label {
+  margin: 0 0 3px;
+}
+body.rhs-v2 .alert-sidebar .alert-category-sidebar-content > input[type="date"],
+body.rhs-v2 .alert-sidebar .alert-category-sidebar-content > input[type="text"],
+body.rhs-v2 .alert-sidebar .alert-category-sidebar-content > select,
+body.rhs-v2 .alert-sidebar .flood-submodule-content input,
+body.rhs-v2 .alert-sidebar .flood-submodule-content select {
+  height: 30px; padding: 4px 9px; margin: 0 0 6px;
+  font-size: 12px; line-height: 18px;
+}
+body.rhs-v2 .alert-category-sidebar .ts-wrapper.single .ts-control {
+  min-height: 30px !important; padding: 4px 9px !important;
+}
+body.rhs-v2 .alert-sidebar .alert-category-sidebar-content > .ts-wrapper { margin-bottom: 6px; }
+body.rhs-v2 .alert-sidebar .alert-section-title { margin: 0 0 6px; padding-bottom: 4px; }
+body.rhs-v2 .alert-sidebar .alert-weight-method { height: 32px; margin-bottom: 8px; }
+body.rhs-v2 .alert-sidebar .alert-weight-method button { padding: 0 6px; }
+body.rhs-v2 .alert-sidebar #flood-weight-section { margin-bottom: 8px; }
+
+/* ===== 其余右侧栏按内容回正（2026-12-11） =====
+   原则：宽度跟着内容走、纵向留白统一压到 3~6px；大模型面板只压高度不改宽度。 */
+
+/* 灾害数据库：图层名较长，宽度从 300 放宽到 336（用户反馈略窄） */
+body.rhs-v2 .disaster-sidebar {
+  min-width: 300px;
+  max-width: min(336px, 46vw);
+}
+
+/* 过程模拟：与风险评估同一套纵向节奏 */
+body.rhs-v2 .simulate-sidebar { padding: 10px; }
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-header { margin-bottom: 8px; }
+body.rhs-v2 .simulate-sidebar .flood-submodule-tabs { margin-bottom: 8px; }
+body.rhs-v2 .simulate-sidebar .flood-submodule-tabs .tab-btn { padding: 4px 8px; }
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-content > label { margin: 0 0 3px; }
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-content > input[type="date"],
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-content > input[type="text"],
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-content > select,
+body.rhs-v2 .simulate-sidebar .flood-submodule-content input,
+body.rhs-v2 .simulate-sidebar .flood-submodule-content select {
+  height: 30px; padding: 4px 9px; margin: 0 0 6px;
+  font-size: 12px; line-height: 18px;
+}
+body.rhs-v2 .simulate-category-sidebar .ts-wrapper.single .ts-control {
+  min-height: 30px !important; padding: 4px 9px !important;
+}
+body.rhs-v2 .simulate-sidebar .simulate-category-sidebar-content > .ts-wrapper { margin-bottom: 6px; }
+body.rhs-v2 .simulate-sidebar .alert-section-title { margin: 0 0 6px; padding-bottom: 4px; }
+
+/* 大语言模型：对话区基准高度、空态与输入框一起收，只压高度（宽度 420 保持） */
+body.rhs-v2 .decision-sidebar { padding: 10px; }
+body.rhs-v2 .llm-chat-history {
+  flex: 1 1 240px; min-height: 180px;
+  padding: 10px; margin-bottom: 8px; gap: 10px;
+}
+body.rhs-v2 .llm-empty-icon { width: 34px; height: 34px; margin-bottom: 8px; font-size: 15px; }
+body.rhs-v2 .llm-empty-text { margin-bottom: 8px; line-height: 1.55; }
+body.rhs-v2 .llm-empty-label { margin-bottom: 6px; }
+body.rhs-v2 .llm-suggest { gap: 4px; }
+body.rhs-v2 .llm-suggest-chip { padding: 5px 9px; }
+body.rhs-v2 .llm-chat-input { padding: 6px; }
+body.rhs-v2 .llm-chat-input input { height: 30px; }
+
+/* ===== 决策支持：大模型之外的四类侧栏（非工程措施 / 工程措施 / 专家咨询 / 防灾实例）=====
+   这些面板内容以卡片列表为主，420px 宽度偏空，收窄到 340px 并收紧卡片间距；
+   大模型面板（.llm-sidebar）保持原宽度与高度节奏不变。 */
+body.rhs-v2 .decision-category-sidebar:not(.llm-sidebar) { max-width: 340px; }
+body.rhs-v2 .decision-sidebar .decision-content-sidebar { gap: 6px; }
+body.rhs-v2 .decision-sidebar .expert-search { padding: 4px 10px; height: 30px; }
+body.rhs-v2 .decision-sidebar .decision-content-list,
+body.rhs-v2 .decision-sidebar .expert-roster { gap: 6px; }
+body.rhs-v2 .decision-sidebar .decision-content-note,
+body.rhs-v2 .decision-sidebar .expert-disclaimer { padding: 7px 9px; }
+body.rhs-v2 .decision-sidebar .decision-content-card-head,
+body.rhs-v2 .decision-sidebar .expert-card-head { padding: 8px 10px; }
+
+/* ===== 左侧「图层管理」全站统一（2026-12-11）=====
+   左侧栏是全站通用组件，固定冰蓝配色，不再跟业务模块（绿/金/紫）染色；
+   尺寸统一到紧凑版：268px 宽 / 12px 正文 / 10px 内边距 / 10px 圆角。 */
+.sidepanel,
+body.rhs-v2 .sidepanel {
+  left: 12px;
+  top: calc(var(--nav-height) + 12px);
+  width: 268px;
+  padding: 10px;
+  border-radius: 10px;
+  box-sizing: border-box;
+  /* 外框统一中性细边：其他页原先是 --rhs-line-2 的蓝色实线，看起来多了一条边 */
+  border: 1px solid rgba(148, 163, 184, .16);
+}
+/* 头部：标题 / 图标 / 收起钮 / 展开钮统一冰蓝 */
+.sidepanel .sidepanel-head,
+body.rhs-v2 .sidepanel-head {
+  margin-bottom: 10px; padding-bottom: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, .16);
+}
+.sidepanel .sidepanel-head-title,
+body.rhs-v2 .sidepanel .sidepanel-head-title {
+  font-size: 13px; font-weight: 500; color: var(--ice);
+}
+.sidepanel .sidepanel-head-title i,
+body.rhs-v2 .sidepanel .sidepanel-head-title i { color: var(--ice); }
+.sidepanel .sidepanel-collapse-btn,
+body.rhs-v2 .sidepanel .sidepanel-collapse-btn { color: var(--ice); }
+.sidepanel .sidepanel-collapse-btn:hover,
+body.rhs-v2 .sidepanel .sidepanel-collapse-btn:hover {
+  color: #f0f9ff; background: rgba(59, 130, 246, .18); border-color: transparent;
+}
+.sidepanel-toggle,
+body.rhs-v2 .sidepanel-toggle { color: var(--ice); border-color: transparent; }
+.sidepanel-toggle:hover,
+body.rhs-v2 .sidepanel-toggle:hover { color: #f0f9ff; border-color: transparent; }
+/* 地图类型切换：紧凑尺寸 + 选中态淡冰蓝 */
+.sidepanel .mode-switch,
+body.rhs-v2 .sidepanel .mode-switch { margin-bottom: 8px; }
+.sidepanel .mode-switch button,
+body.rhs-v2 .sidepanel .mode-switch button {
+  padding: 5px 0; font-size: 11px; border-radius: 6px;
+}
+.sidepanel .mode-switch button.active,
+body.rhs-v2 .sidepanel .mode-switch button.active {
+  background: rgba(59, 130, 246, .18);
+  color: #dbeafe;
+  border-color: rgba(148, 163, 184, .24);
+  box-shadow: none;
+}
+/* 分类卡片与图层行：紧凑尺寸 + 选中态冰蓝（不取模块色） */
+.sidepanel .category,
+body.rhs-v2 .sidepanel .category {
+  border-radius: 8px; margin-bottom: 8px;
+  background: rgba(148, 163, 184, .10);
+  border: 1px solid rgba(148, 163, 184, .14);
+}
+.sidepanel .category-header,
+body.rhs-v2 .sidepanel .category-header {
+  padding: 7px 9px;
+  /* 去掉分类标题下的那条分隔线：首页本来就没有，其他页原先用 --rhs-line 画了一条 */
+  border-bottom-color: transparent;
+}
+.sidepanel .category-header span,
+body.rhs-v2 .sidepanel .category-header span { font-size: 12px; font-weight: 500; }
+.sidepanel .category-header.active,
+body.rhs-v2 .sidepanel .category-header.active {
+  background: rgba(59, 130, 246, .18); color: #fff;
+  box-shadow: none;
+  border-bottom-color: transparent;
+}
+.sidepanel .layer-item,
+body.rhs-v2 .sidepanel .layer-item { padding: 5px 8px; }
+.sidepanel .layer-item label,
+body.rhs-v2 .sidepanel .layer-item label { font-size: 12px; }
+
+/* ===== 过程模拟地图图例（2026-12-11 重排）=====
+   原先全靠内联样式拼装：行距 3px + 行高 1 混用，档位文字与色块基线不齐，
+   min-height 又比实际内容高，底部空出一截。改为类统一控制：
+   行高固定 16px、色块 20×9、文字垂直居中，16 档总高约 290px。 */
+.ol-legend.sim-legend {
+  /* 宽度跟着内容走：短标签（大于 1.7）时收到 min-width，长标签（1234.56 ~ 1333.33）时自动撑开 */
+  width: max-content;
+  min-width: 96px;
+  max-width: 168px;
+  padding: 8px;
+  font-size: 11px;
+  color: #e2e8f0;
+  background: rgba(15, 26, 44, .62);
+  backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+  box-sizing: border-box;
+}
+.sim-legend .lg-title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: #93c5fd;
+  margin-bottom: 6px;
+}
+.sim-legend .lg-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  line-height: 16px;
+}
+.sim-legend .lg-swatch {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 9px;
+  border: 1px solid rgba(148, 163, 184, .35);
+  border-radius: 2px;
+}
+.sim-legend .lg-row span { white-space: nowrap; }

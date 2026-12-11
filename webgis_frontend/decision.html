@@ -8,8 +8,8 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 移除高德地图API引用 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261211glass19" />
-  <link rel="stylesheet" href="css/components.css?v=20261211glass6" />
+  <link rel="stylesheet" href="css/styles.css?v=20261211glass31" />
+  <link rel="stylesheet" href="css/components.css?v=20261211glass7" />
   <!-- 使用多个CDN源确保Font Awesome加载成功 -->
   <link href="css/lib/font-awesome.min.css" rel="stylesheet">
   <link rel="stylesheet" href="css/command-palette.css?v=20261211glass4" />
@@ -468,6 +468,12 @@
         const selectedCategory = document.getElementById(`${category}-category-sidebar`);
         if (selectedCategory) {
           selectedCategory.style.display = selectedCategory.id === 'llm-category-sidebar' ? 'flex' : 'block';
+          // 四个分类共用 #decision-sidebar 这一个滚动容器，切换时不归零就会带着
+          // 上一个面板的滚动位置，切过去像是"停在半中间"。这里把外层与内层列表都归零。
+          decisionSidebar.scrollTop = 0;
+          selectedCategory
+            .querySelectorAll('.decision-content-list, .expert-roster, .decision-content-sidebar, .expert-sidebar-content')
+            .forEach(el => { el.scrollTop = 0; });
         }
 
         // 更新侧边栏标题（带类别图标）
