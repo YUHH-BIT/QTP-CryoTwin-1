@@ -310,46 +310,58 @@ body {
   color: var(--ice);
 }
 
-/* 下拉面板 —— 顶栏的延伸，但菜单需要逐项看清，底色做实到 0.92（--glass-menu）。
-   原样式有三个毛病：① 顶部小箭头写死 left:22px，和触发项对不齐、描边还在拐角处留缺口；
-   ② 悬停时 padding-left 从 14 跳到 20，文字整体右移像在抖；③ 悬停是横向渐变、选中是左侧粗条，
-   两套语言互相打架。这里统一成「淡填充 + 左侧细指示条」。 */
+/* 下拉面板 —— 悬浮小卡片（2026-12-11 定稿）：
+   与顶栏留出间隙、顶部带指向触发项的箭头、玻璃底 0.72 + 模糊（与侧栏/弹窗同一套材质）；
+   宽度跟随触发项（不低于 150px），左边缘与触发项对齐，切换下拉时宽度不再乱跳。 */
 .dropdown-menu {
   display: none;
   position: absolute;
-  top: calc(100% + 7px);
-  left: -2px; /* 抵消触发项 1px 边框 + 12px 内边距与面板 11px 内边距的差，让首项文字与按钮文字左对齐 */
-  /* 宽度逐个贴合各自最长的一项（不设大 min-width，否则会被统一撑宽：
-     min-width 作用在内容盒上，会把 4 字菜单也撑到和 8 字菜单一样宽）；
-     min-width 只留一个很小的下限，防止两字菜单窄到没法看 */
-  width: max-content;
-  min-width: 92px;
-  max-width: 260px;
-  background: var(--glass-menu);
+  top: calc(100% + 15px);   /* 32px 触发项在 54px 顶栏内居中，+15px 后卡片距顶栏底边约 4px */
+  /* 水平居中在触发项「文字」下方：触发项右侧带一个下拉箭头（约 16px），
+     若按整块盒子居中，菜单会整体右移 8px，看起来偏向右边那一项；
+     这里减掉箭头宽度的一半，让菜单中心对准文字中心 */
+  left: calc(50% - 5px);
+  width: 100%;
+  min-width: 150px;
+  box-sizing: border-box;
+  /* 比侧栏玻璃略实一档（0.72 → 0.84）：菜单文字多、又压在明暗不均的地图上，
+     0.72 时字会被底图干扰，看不太清 */
+  background: rgba(15, 26, 44, 0.84);
   border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow:
-    0 18px 44px rgba(2, 6, 23, 0.55),
-    0 4px 12px rgba(2, 6, 23, 0.35),
+    0 16px 40px rgba(2, 6, 23, 0.5),
+    0 4px 12px rgba(2, 6, 23, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(var(--glass-panel-blur)) saturate(var(--glass-panel-saturate));
-  padding: 3px;
+  padding: 4px;
   z-index: 1000;
   /* 项数多（系统管理 8 项）或窗口矮时内部滚动，避免菜单顶到屏幕外 */
   max-height: min(70vh, 460px);
   overflow-y: auto;
   overscroll-behavior: contain;
   opacity: 0;
-  transform: translateY(-4px) scale(0.985);
-  transform-origin: top left;
+  transform: translateX(-50%) translateY(-4px) scale(0.985);
+  transform-origin: top center;
   transition:
     opacity 0.18s cubic-bezier(0.22, 0.61, 0.36, 1),
     transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 小箭头已移除：触发项在玻璃条内，箭头位置随视口变化对不准，且描边缺口显脏 */
-.dropdown-menu::before {
-  display: none;
+/* 挂靠指示：不再画「贴上去的小三角」——这个尺寸下三角形很难做得干净：
+  它的下半截会被卡片自身的 1px 顶边横穿，看着像补丁。改成卡片顶边上的一段冰蓝高光线，
+   宽度 34px、居中于触发项，和一级导航的下划线是同一套语言，干净且不会错位。 */
+.dropdown-menu::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 34px;
+  height: 2px;
+  transform: translateX(-50%);
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0), #7dd3fc 30%, #bae6fd 70%, rgba(125, 211, 252, 0));
+  pointer-events: none;
 }
 
 /* 内容溢出时用细滚动条，不破坏圆角 */
@@ -363,19 +375,19 @@ body {
 .dropdown-menu.active {
   display: block;
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .dropdown-item {
   display: flex;
   align-items: center;
-  padding: 5px 12px;
-  border-radius: 8px;
+  padding: 7px 14px;
+  border-radius: 7px;
   color: #b6c4d8;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 18px;   /* 7+18+7 = 32px 行高，比原先 40px 紧凑 */
   position: relative;
   white-space: nowrap;
   transition:
@@ -383,46 +395,22 @@ body {
     color 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-/* 左侧指示条：绝对定位，不参与盒模型，悬停时文字不再位移。
-   位置从 2px 挪到 4px、加粗到 3px，并去掉「冰蓝→深蓝」渐变——深的一端落在深色底上直接糊没了，
-   统一用亮冰蓝 + 淡光晕，选中项一眼能看见。 */
-.dropdown-item::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  margin-top: -7.5px;
-  width: 3px;
-  height: 15px;
-  border-radius: 2px;
-  background: var(--ice);
-  box-shadow: 0 0 7px rgba(125, 211, 252, 0.5);
-  opacity: 0;
-  transition: opacity 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-/* 悬停只做填充与文字提亮，不显示竖线——左侧蓝线专属于「当前所在分类」，语义唯一 */
+/* 悬停与当前项共用同一层淡底（不再有左侧竖条），与右侧栏 Tab 的选中逻辑一致 */
 .dropdown-item:hover {
   background-color: rgba(148, 163, 184, 0.12);
   color: #eef4fb;
 }
 
-/* 当前所在分类：只提亮文字 + 左侧实心指示条，不再铺淡蓝填充块（与一级导航的单层指示呼应） */
 .dropdown-item.active {
+  background-color: rgba(59, 130, 246, 0.16);
   color: #9ddcff;
-  font-weight: 600;
-}
-
-.dropdown-item.active::before {
-  opacity: 1;
-  box-shadow: 0 0 7px rgba(125, 211, 252, 0.5);
 }
 
 /* 键盘聚焦：与顶栏导航、身份区共用同一套冰蓝描边 */
 .dropdown-item:focus-visible {
   outline: 2px solid rgba(125, 211, 252, 0.55);
   outline-offset: -2px;
-  border-radius: 8px;
+  border-radius: 7px;
 }
 
 /* 当前选中：只提亮文字 + 柔光，下划线由 ::before 负责，不再画任何底框/描边 */
