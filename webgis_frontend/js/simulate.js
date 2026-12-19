@@ -26,7 +26,7 @@ function _thresholdLabel(name) {
     return base;
 }
 
-// ============ 模拟结果弹窗（与风险评估弹窗一致：可拖动/可隐藏/可重开） ============
+// ============ 模拟结果弹窗（与风险评估弹窗一致：可隐藏/可重开） ============
 window._simResultCharts = [];   // 弹窗内创建的图表实例：重开时 resize、重新渲染时销毁
 
 function _trackSimChart(chart) {
@@ -105,30 +105,6 @@ function _reopenSimResultModal() {
     setTimeout(() => window._simResultCharts.forEach(c => { try { c.resize(); } catch (e) {} }), 0);
 }
 
-// 弹窗标题栏拖动
-function _makeSimResultModalDraggable() {
-    const modal = document.getElementById('sim-result-modal');
-    const header = modal.querySelector('.sim-result-modal-header');
-    let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-    header.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button')) return;  // 点按钮不拖动
-        dragging = true;
-        const rect = modal.getBoundingClientRect();
-        modal.style.transform = 'none';
-        modal.style.left = rect.left + 'px';
-        modal.style.top = rect.top + 'px';
-        startX = e.clientX; startY = e.clientY;
-        origLeft = rect.left; origTop = rect.top;
-        e.preventDefault();
-    });
-    document.addEventListener('mousemove', (e) => {
-        if (!dragging) return;
-        modal.style.left = (origLeft + e.clientX - startX) + 'px';
-        modal.style.top = (origTop + e.clientY - startY) + 'px';
-    });
-    document.addEventListener('mouseup', () => { dragging = false; });
-}
-
 // 绑定弹窗事件（script 在 body 末尾，DOM 已就绪）
 (function() {
     const closeBtn = document.getElementById('sim-result-modal-close');
@@ -137,7 +113,6 @@ function _makeSimResultModalDraggable() {
     if (closeBtn) closeBtn.addEventListener('click', _hideSimResultModal);
     if (overlay) overlay.addEventListener('click', _hideSimResultModal);
     if (reopenBtn) reopenBtn.addEventListener('click', _reopenSimResultModal);
-    _makeSimResultModalDraggable();
 })();
 
 // 加载第一个图层后开始链式播放（startLoop 内部保证每帧展示满 speed 毫秒，首图也会展示满 3 秒）
@@ -359,8 +334,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     zIndex: 40
                 });
                 map.addLayer(basinLayer);
-                // 与全站默认缩放保持一致（5.2，2026-11-28 20:47）
-                map.getView().setZoom(5.2);
                 console.log('流域边界数据加载完成！');
             })
             .catch(error => {

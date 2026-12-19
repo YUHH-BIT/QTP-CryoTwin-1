@@ -132,10 +132,10 @@ const isHomePage = window.location.pathname.endsWith('index.html') ||
                    window.location.pathname.endsWith('/') ||
                    window.location.pathname === '';
 
-// ---------- 首页开场运镜：中国全境 → 青藏高原（2026-11-28）----------
-// 进入首页先给一个大范围（中国全境 + 周边一圈），等要素加载完成、加载遮罩移除后，
+// ---------- 地图开场运镜：中国全境 → 青藏高原（2026-11-28）----------
+// 进入页面先给一个大范围（中国全境 + 周边一圈），等要素加载完成、加载遮罩移除后，
 // 平滑推进到青藏高原（西藏 + 青海）。用户一拖动 / 滚轮，OL 会自行打断动画。
-const HOME_INTRO = {
+const MAP_INTRO = {
   // 起始视野（用户 2026-11-28 20:09 指定）：中国全境 + 少量周边
   startExtent: [62, 3.5, 141, 50],
   // 左侧 200px 留给图层面板，其余对称
@@ -147,14 +147,14 @@ const HOME_INTRO = {
   played: false
 };
 
-// 首页初始视角：大范围起始视野（左侧面板是浮层，padding 留到面板右缘，免得压住西藏）
-function setHomeStartView() {
+// 地图初始视角：大范围起始视野（左侧面板是浮层，padding 留到面板右缘，免得压住西藏）
+function setMapStartView() {
   const view = map.getView();
   const size = map.getSize();
   if (size && size[0] > 0 && size[1] > 0) {
-    view.fit(ol.proj.transformExtent(HOME_INTRO.startExtent, 'EPSG:4326', 'EPSG:3857'), {
+    view.fit(ol.proj.transformExtent(MAP_INTRO.startExtent, 'EPSG:4326', 'EPSG:3857'), {
       size: size,
-      padding: HOME_INTRO.startPadding
+      padding: MAP_INTRO.startPadding
     });
   } else {
     view.setCenter(ol.proj.fromLonLat([90, 24]));
@@ -163,27 +163,32 @@ function setHomeStartView() {
 }
 
 // 开场推进：由 pageLoadState.finish() 在加载遮罩移除后调用
-function startHomeIntro() {
-  if (!isHomePage || HOME_INTRO.played) return;
-  HOME_INTRO.played = true;
+function startMapIntro() {
+  if (MAP_INTRO.played) return;
+  MAP_INTRO.played = true;
   const view = map.getView();
   window.setTimeout(function () {
-    view.fit(ol.proj.transformExtent(HOME_INTRO.targetExtent, 'EPSG:4326', 'EPSG:3857'), {
-      padding: [60, 60, 60, 300],   // 左侧留出图层面板宽度，免得青藏高原被压住
-      duration: HOME_INTRO.flyMs,
+    const motion = {
+      duration: MAP_INTRO.flyMs,
       easing: function (t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
-    });
-  }, HOME_INTRO.holdMs);
+    };
+    if (isHomePage) {
+      view.fit(ol.proj.transformExtent(MAP_INTRO.targetExtent, 'EPSG:4326', 'EPSG:3857'), {
+        ...motion,
+        padding: [60, 60, 60, 300]
+      });
+    } else {
+      view.animate({ ...motion, ...subpageTarget });
+    }
+  }, MAP_INTRO.holdMs);
 }
 
-// 首页与子页面使用不同的默认聚焦位置（用户分别设定）
-if (isHomePage) {
-  // 首页：开场先给大范围视野，随后由 startHomeIntro() 推进到青藏高原
-  setHomeStartView();
-}
-// 非首页（query/simulate/alert/decision 等）保持上面 View 定义的东部默认聚焦
-// （东经94.1691度，北纬32.8524度，缩放5.2）
-
+// 先记录右侧栏布局下的默认视角，再切换到统一的全国视野。
+const subpageTarget = {
+  center: map.getView().getCenter(),
+  zoom: map.getView().getZoom()
+};
+setMapStartView();
 // 底图切换函数
 function switchBasemap(type) {
   baseLayers['normal'].setVisible(false);
@@ -266,8 +271,8 @@ const pageLoadState = {
     // 延迟一小段，等待页面渲染稳定后再隐藏遮罩
     setTimeout(() => {
       showLoading(false);
-      // 首页：遮罩移除后再播「中国全境 → 青藏高原」开场运镜，否则动画会被遮罩挡住
-      startHomeIntro();
+      // 遮罩移除后再播「中国全境 → 青藏高原」开场运镜，否则动画会被遮罩挡住
+      startMapIntro();
     }, 200);
   }
 };
@@ -2284,6 +2289,8 @@ function loadBoundaryCountyData() {
         } catch (parseError) {
           console.error('GeoJSON解析或图层创建错误:', parseError);
           showAlert(`冻土图层创建失败: ${parseError.message}`, 'error');
+          // 解析失败也要收起加载动效，否则遮罩会一直停在页面上
+          showLoading(false);
           pageLoadState.complete('permafrost');
         }
       })
@@ -2331,6 +2338,8 @@ function loadBoundaryCountyData() {
     // 幂等守卫：已加载过则不再重复请求（防止双重触发产生两个同名图层）
     if (glacierLayer) return;
     pageLoadState.register('glacier');
+    // 与冻土分布一致：按需加载时亮起加载动效（此前只补齐了收起，未亮起，导致勾选冰川没有动效）
+    showLoading(true, '正在加载冰川数据...');
     
     // 尝试从API加载冰川数据
     fetch('/api/basin/glaciers')

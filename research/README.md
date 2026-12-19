@@ -1,6 +1,8 @@
 # research/ —— 研究与验证资产
 
-**所有不属于系统运行时的东西都在这里**：数据加工流水线、分析原型、验证、测试、文档与交付物。
+[项目导览](docs/项目导览.md) · [路由索引](docs/路由索引.md) · [技术总览](docs/系统技术文档_结构化总览.md)
+
+本目录集中管理数据加工、训练、验证、测试和交付物。知识库构建与吉隆预处理分别依赖下文列出的文档。
 系统本体只有 `webgis_backend/` 与 `webgis_frontend/`，本目录**不被运行时 import**（例外：`docs/` 里两份材料被代码真读）。
 
 ## 目录总览
@@ -37,7 +39,7 @@
 | `preprocess_economy.py` | 县域统计 xlsx → 系统规范 CSV / JSON | `data/raw/economy/*_latest.csv` |
 | `preprocess_osm_landuse.py` | OSM landuse 矢量 → 多波段权重掩膜 GeoTIFF | `gis_osm_landuse_masks.tif/.json` |
 | `build_3d_tiles.py` | 三维瓦片生产线：DEM 填洞 / quantized-mesh 地形 / 矢量简化 / 影像缓存（被 `tests/test_scene3d.py` 按路径加载） | `data/processed/3d/` |
-| `build_terrain_page.py` | Three.js 单块地形生成（三维示范区页签的地形块） | `webgis_frontend/terrain3d/` |
+| `build_terrain_page.py` | Three.js 单块地形生成（独立地形资产，吉隆演示另见 terrain3d/demo） | `webgis_frontend/terrain3d/` |
 
 > `build_gyirong_channel.py` 与 `build_corridor_imagery_hires.py` 从**同目录**导入 `build_terrain_page`，
 > 两者必须保持在同一个目录下。
@@ -140,9 +142,9 @@ DATA = str(project_root('data', 'raw', 'dem'))
 
 ## 与 `scripts/` 的分工
 
-`scripts/` 只剩 4 个启动脚本 + 1 个部署子目录：
+根目录 `scripts/` 负责启动、诊断和部署，文档生成工具放在 `research/docs/tools/`。
 
-- 启动链路：`start.py`（唯一入口，`run.ps1` 调用）、`build_runtime.py`、`setup_runtime.ps1`、`runpy.ps1`
+- Windows 启动顺序为 `run.bat → run.ps1 → scripts/start.py`。运行时维护与诊断工具包括 build_runtime.py、setup_runtime.ps1、runpy.ps1 和 diagnose.ps1。
 - `scripts/deploy/`：`make_desktop_shortcut.ps1`、`verify_shortcut.py`、`shell_icon_probe.ps1`
 
 判据：**`scripts/` 只放 `run.ps1` → `start.py` 这条启动链路直接依赖的东西；数据构建、文档生成、研究验证一律进 `research/`。**
@@ -183,14 +185,16 @@ DATA = str(project_root('data', 'raw', 'dem'))
 
 `pyproject.toml` 的 `testpaths` 指向 `research/tests`；根 `conftest.py` 仍负责把 `webgis_backend` 注入 `sys.path`（pytest 的 rootdir 仍是项目根）。
 
-## `docs/` —— 有两处被运行时真读
+## docs/ 的依赖与更新
 
 | 读取点 | 读什么 | 用途 |
 |---|---|---|
-| `webgis_backend/modules/expert_kb.py:498` | `02_模块技术说明/01_洪水灾害风险评估技术文档.md` | 知识库「风险评估方法学」条目的来源，缺文件则该条目失效 |
-| `preprocessing/build_gyirong_flood_shape_fig7.py:28` | `西藏吉隆“8·26”…_刘昌军.pdf` | 洪水形态烘焙要从图 7 直接勾取淹没形态 |
+| `webgis_backend/modules/expert_kb.py:503` | `02_模块技术说明/01_洪水灾害风险评估技术文档.md` | 知识库「风险评估方法学」条目的来源，缺文件则该条目失效 |
+| `pipeline/preprocess/build_gyirong_flood_shape_fig7.py:28` | `西藏吉隆“8·26”…_刘昌军.pdf` | 洪水形态烘焙要从图 7 直接勾取淹没形态 |
 
-**动 `docs/` 目录前必须先改这两处路径**（2026-12-08 从根目录迁入时已同步改过）。其余文档纯属资料，不被代码读取。
+2026-12-19 核对时，脚本指定的论文 PDF 在 docs 根目录缺失。重新提取图 7 前需按脚本中的 PDF 常量补齐文件。查看已有演示使用 demo/data 中的资产。
+
+修改 Flask 路由后，在项目根目录运行 `python research/docs/tools/build_route_index.py` 更新索引。生成器静态解析源码，无需启动 Flask。
 
 ### `docs/tools/` —— 软著材料生成
 

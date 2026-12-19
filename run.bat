@@ -33,6 +33,8 @@ if not defined PS goto :no_powershell
 if not exist "%~dp0run.ps1" goto :no_ps1
 
 rem --- 4. Hand over to run.ps1 (all real logic stays in scripts\start.py)
+rem     QTP_LAUNCHER_CHILD: run.ps1 must not pause on failure, this file does it
+set "QTP_LAUNCHER_CHILD=1"
 "%PS%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" goto :failed

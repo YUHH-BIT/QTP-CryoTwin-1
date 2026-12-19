@@ -2378,21 +2378,33 @@ position: absolute;
   border-top: 1px solid var(--border-color);
 }
 
+/* ===== 系统加载动画（2026-12-12 重做）=====
+   语言与全站一致：深空底 + 冰蓝极光，玻璃质感、无彩色描边。
+   结构仍是 .loading-spinner + .loading-text 两个节点，所有页面无需改 HTML。
+   ① 外环：静态 1px 中性细边（结构线），内部一层 conic 极光弧绕环匀速旋转；
+   ② 内核：一枚菱形冰晶缓慢呼吸旋转，作为视觉焦点；
+   ③ 文字：由「整体闪烁」改为「光泽扫过」（背景裁剪到文字），安静不少；
+   ④ 遮罩：径向深空渐变 + 轻模糊，不再是整片 0.85 的实雾。 */
 .loading-overlay {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(8px);
+  background:
+    radial-gradient(620px 420px at 50% 46%, rgba(59, 130, 246, 0.16), transparent 62%),
+    radial-gradient(900px 620px at 50% 52%, rgba(125, 211, 252, 0.07), transparent 70%),
+    rgba(6, 12, 24, 0.78);
+  backdrop-filter: blur(14px) saturate(130%);
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 22px;
   z-index: 1000;
   opacity: 0;
   pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .loading-overlay.active {
@@ -2404,31 +2416,61 @@ position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
 }
 
+/* 外环：静态细边 + 旋转极光弧；内核：呼吸的冰晶 */
 .loading-spinner {
-  width: 50px;
-  height: 50px;
-  border: 3px solid rgba(59, 130, 246, 0.2);
-  border-top: 3px solid var(--primary);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
   position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgba(148, 163, 184, 0.16),
+    0 0 0 1px rgba(148, 163, 184, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.loading-spinner::after {
+/* 极光弧：conic 渐变裁成 2.5px 的细环，尾端渐隐，绕环匀速转 */
+.loading-spinner::before {
   content: '';
   position: absolute;
-  top: -3px;
-  left: -3px;
-  right: -3px;
-  bottom: -3px;
-  border: 3px solid transparent;
-  border-top: 3px solid var(--accent-color);
+  inset: 0;
   border-radius: 50%;
-  animation: spin 1.5s linear infinite;
-  opacity: 0.7;
+  background: conic-gradient(
+    from 0deg,
+    rgba(125, 211, 252, 0) 0deg,
+    rgba(125, 211, 252, 0) 200deg,
+    rgba(125, 211, 252, 0.5) 300deg,
+    #bae6fd 348deg,
+    rgba(125, 211, 252, 0) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.4px));
+  filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.5));
+  animation: iceOrbit 1.15s linear infinite;
+}
+
+/* 冰晶内核：菱形，缓慢旋转 + 呼吸 */
+.loading-spinner::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(140deg, #bae6fd 0%, #38bdf8 55%, #2563eb 100%);
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.55);
+  animation: iceBreath 1.8s ease-in-out infinite;
+}
+
+@keyframes iceOrbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes iceBreath {
+  0%, 100% { transform: rotate(45deg) scale(0.86); opacity: 0.85; }
+  50% { transform: rotate(135deg) scale(1.06); opacity: 1; }
 }
 
 @keyframes spin {
@@ -2436,24 +2478,45 @@ position: absolute;
   100% { transform: rotate(360deg); }
 }
 
-/* 加载文字提示样式 */
+/* 加载文字：光泽自左向右扫过，不再整体明暗闪烁 */
 .loading-text {
-  color: var(--text-primary);
-  font-size: 18px;
-  font-weight: 600;
-  text-align: center;
-  letter-spacing: 0.5px;
   margin: 0;
   padding: 0 20px;
-  animation: fadeInOut 2s ease-in-out infinite;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  text-align: center;
+  color: rgba(226, 237, 247, 0.9);
+  background: linear-gradient(
+    100deg,
+    rgba(226, 237, 247, 0.4) 0%,
+    rgba(226, 237, 247, 0.4) 42%,
+    #f2fbff 50%,
+    #7dd3fc 56%,
+    rgba(226, 237, 247, 0.4) 64%,
+    rgba(226, 237, 247, 0.4) 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: iceSheen 2.8s linear infinite;
 }
 
-@keyframes fadeInOut {
-  0%, 100% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 1;
+@keyframes iceSheen {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}
+
+/* 尊重系统「减少动态效果」：去掉旋转与扫光，只留静态冰晶 */
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner::before { animation: none; opacity: 0.5; }
+  .loading-spinner::after { animation: none; transform: rotate(45deg); }
+  .loading-text {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: #dbe9f9;
   }
 }
 

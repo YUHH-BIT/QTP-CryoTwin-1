@@ -519,6 +519,13 @@ let glacierGroup, lakeMesh, impactRing, impactFill, frontMarker, nodeGroup;
 let bankField = null;
 let flood = null, fieldBuffers = null;   // 洪水演进实景层 + 供其复用的原始场缓冲
 let cineCam = false, cineSnap = false, cineVecA = null, cineVecB = null;
+/* 扑面视角（2026-12-18 用户最终口径：贴沟道平视、水墙迎面压来，替换掉高空迎面镜像）：
+   机位在水头前方一小段、贴沟床平视，掉头朝上游看，随水头推进同步后退。
+   与 cineCam 互斥（共用同一套 camera rig）。front 是内部 mode key，语义即「扑面」。 */
+let frontCam = false, frontSnap = false;
+/* 扑面冲击感：FOV 随推演进度拉宽（近处水墙撑满画面、遮天）。
+   BASE_FOV 必须与相机初始化一致；任何退出路径都靠 loop 每帧把 FOV 平滑拉回该值。 */
+const BASE_FOV = 46, WALL_FOV_MAX = 60;
 
 // 着色器 uniform 全部提到外层：材质 needsUpdate 重新编译后引用仍然有效。
 // 灾害带两层（本体 + 衬底）共用同一批对象，refresh 一次即可同步。
@@ -740,7 +747,7 @@ function initScene() {
 
   scene = new THREE.Scene();
 
-  camera = new THREE.PerspectiveCamera(46, canvas.clientWidth / canvas.clientHeight, 20, 300000);
+  camera = new THREE.PerspectiveCamera(BASE_FOV, canvas.clientWidth / canvas.clientHeight, 20, 300000);
   camera.position.set(-8200, 15000, 16500);
 
   controls = new OrbitControls(camera, canvas);
@@ -1289,6 +1296,7 @@ function onPick(e) {
 // 321 格显示网格对局部山脊会低估，三角形插值与双线性取较大值再叠加余量。
 const CAM_GROUND_CLEAR = 60;    // 自由视角：只防「相机钻进地里」，不抢用户控制权
 const CAM_AUTO_CLEAR = 140;     // 自动运镜：最小离地余量（过大会把镜头推到山顶、丢掉谷底洪水）
+const WALL_CLEAR = 30;          // 扑面贴地：最小离地余量，保留贴沟床的平视，不被顶到山脊
 function groundAt(x, z) {
   return Math.max(terrainTriY(x, z), displayY(x, z));
 }
@@ -1297,9 +1305,16 @@ function groundAt(x, z) {
    用户自由视角只做最小防穿地约束，所以手动拉近看建筑不会被强行抬高。 */
 function enforceCameraClearance() {
   const p = camera.position, t = controls.target;
-  const auto = cineCam || !!flight || autoFly || state.rotating || rigStatic;
+  const auto = cineCam || frontCam || !!flight || autoFly || state.rotating || rigStatic;
   let need = groundAt(p.x, p.z) + CAM_GROUND_CLEAR;
-  if (auto) {
+  if (frontCam) {
+    // 扑面贴地：只做最小防穿地，不能被 140 m 的航拍兜底顶回高空
+    need = Math.max(groundAt(p.x, p.z) + WALL_CLEAR, t.y + 20);
+    if (flood) {
+      const w = flood.waterY(p.x, p.z, flood.tField);
+      if (w.h > 0) need = Math.max(need, w.y + WALL_CLEAR);
+    }
+  } else if (auto) {
     need = groundAt(p.x, p.z) + CAM_AUTO_CLEAR;
     // 只检查相机身边极近的两点（防贴崖壁）；不沿整条视线抬升，
     // 否则峡谷侧翼山脊会把镜头推到山顶，谷底洪水反而看不见了。
@@ -1324,6 +1339,7 @@ function onUserTakeover() {
     $('btn-rotate').classList.remove('active'); changed = true;
   }
   if (cineCam) { enableCine(false); changed = true; }
+  if (frontCam) { enableFront(false); changed = true; }
   if (state.autoCam) {
     state.autoCam = false;
     $('btn-autocam').classList.remove('active');
@@ -1460,6 +1476,7 @@ function applyOverviewCam(anim, pose) {
 function resetView() {
   if (state.engine === 'cesium') { resetCesiumView(); return; }
   if (cineCam) enableCine(false);
+  if (frontCam) enableFront(false);
   autoFly = false;
   state.rotating = false;
   controls.autoRotate = false;
@@ -1481,7 +1498,7 @@ let followSnap = false;
 // ?rig= 定点构图验收：图层按沉浸模式收起，但不触发自动跟拍抢相机。
 // 这样截图里看到的是跟拍模式的真实画面，不会混进全景的橙色态势带与节点标签。
 let rigStatic = false, rigPending = null, rigPlaceInfo = null;
-const immersiveCam = () => cineCam || autoFly || rigStatic;
+const immersiveCam = () => cineCam || frontCam || autoFly || rigStatic;
 
 /* 沿沟道弧长把机位放到「可见水头」后方 back 米、横向偏 lat、离水面 H、
    瞄准点再向下游前移 ahead 米。这是 follow / cine 两种跟拍共用的几何核心。
@@ -1590,6 +1607,10 @@ const RIG = {
   cine:   { back: 900, lat: 520, alt: 900, pitch: 0, fill: 0,
             pitchMin: 22, pitchMax: 40, backMin: 800, backMax: 1600,
             sRate: 2.2, posRate: 2.4, tgtRate: 2.6, intro: 1.8, ahead: 220, avoid: false },
+  // 迎流机位沿下游后退，按机位河床定高，望向前锋稍后方。
+  front:  { back: 360, lat: 0, alt: 68, pitch: 0, fill: 0, dir: -1,
+            pitchMin: 0, pitchMax: 18, backMin: 200, backMax: 900,
+            sRate: 5, posRate: 7, tgtRate: 7, intro: 0.8, ahead: 20, avoid: true },
 };
 // 跟拍预设：默认折中俯瞰；加 ?cam=near 换成贴水面近景，便于直接对比。
 // 不新增按钮——工具条固定五项是 11-09 定的。
@@ -1712,7 +1733,7 @@ function rigFill(cam, f, s0, L) {
    （高度用固定床面高程，与时间无关），遮挡逐级避让，最后整条轨迹滑动平均。
    运行时只查表 + 线性插值 —— 机位是里程的确定函数，没有任何反馈环，物理上不可能抖。 */
 const RIG_STEP = 40;
-const RIG_PATH = { follow: null, cine: null, near: null };
+const RIG_PATH = { follow: null, cine: null, near: null, front: null };
 
 /* s 邻域 (±120 m) 的最低床面：中轴个别段落骑在山脊上，直接取 chanAt(s).y
    会把机位基准抬高几十米；取局部最低更接近真实谷底。
@@ -1730,6 +1751,10 @@ function rigBedAt(f, s, cs) {
 function bakeRig(mode) {
   const f = flood; if (!f || !f.chanAt) return null;
   const cfg = RIG[mode], L = f.channel.lengthM;
+  /* 方向乘数：+1 = 常规（机位在水头后方 s-back、瞄 s+ahead）；
+     -1 = 迎面（机位在水头前方 s+back、瞄 s-ahead）。迎面只翻"前后"量，
+     侧偏、高度求解、LOS 避让、滑动平均全部复用，不新增抖动来源。 */
+  const dir = cfg.dir || 1;
   const cs = v => Math.max(0, Math.min(L, v));
   const n = Math.floor(L / RIG_STEP) + 1;
   /* 1) 全程定一侧：侧移镜头一旦中途换边，画面会瞬间镜像翻转（比抖还难接受）。
@@ -1738,10 +1763,10 @@ function bakeRig(mode) {
   for (let k = 0; k < 13; k++) {
     const s = cs(L * (0.05 + 0.9 * k / 12));
     const c = cenAt(s), t = rigTangent(s, f, L);
-    const a = cenAt(cs(s + cfg.ahead)), bed = rigBedAt(f, s, cs);
+    const a = cenAt(cs(s + dir * cfg.ahead)), bed = rigBedAt(f, s, cs);
     for (const sg of [1, -1]) {
       const x = c.x - t.z * cfg.lat * sg, zz = c.z + t.x * cfg.lat * sg;
-      const y = Math.max(bed + cfg.alt, groundAt(x, zz) + CAM_AUTO_CLEAR);
+      const y = Math.max(bed + cfg.alt, groundAt(x, zz) + (mode === 'front' ? WALL_CLEAR : CAM_AUTO_CLEAR));
       const pen = losPenalty(x, y, zz, a.x, a.y + 25, a.z);
       if (sg > 0) penP += pen; else penN += pen;
     }
@@ -1759,20 +1784,24 @@ function bakeRig(mode) {
     const nearK = mode === 'follow' ? smoothstep01(((s / L) - 0.91) / 0.09) : 0;
     const backK = cfg.back * (1 - 0.18 * nearK);   // 1200 → 985（基准已贴近，只再微压）
     const altK = cfg.alt * (1 - 0.32 * nearK);     // 620 → 422
-    /* 机位里程 s − back；落后于起点时沿切线**反向外推**，而不是把里程钳到 0。
-       钳到 0 会让相机与瞄准点重合、斜距只剩侧偏量 —— 就是「一开场怼在冰面上」。
-       反向外推还能让水头刚起步那几秒保持同一景别。 */
-    const spRaw = s - backK, sp = cs(spRaw);
+    /* 机位里程 s − dir×back：追拍 dir=+1 落在水头后方，迎面 dir=-1 落在水头前方。
+       越界时沿切线**外推**而不是钳到端点 —— 钳到端点会让相机与瞄准点重合、
+       斜距只剩侧偏量（「一开场怼在冰面上」）。追拍越的是起点、迎面越的是终点，
+       两端各留一份反向外推，保持同一景别。 */
+    const spRaw = s - dir * backK, sp = cs(spRaw);
     const t = rigTangent(sp, f, L);
-    const c = cenAt(sp), c0 = cenAt(0), over = Math.max(0, -spRaw);
-    const ts = cs(s + cfg.ahead), ac = cenAt(ts);
+    const c = cenAt(sp), c0 = cenAt(0), cL = cenAt(L);
+    const overUp = Math.max(0, -spRaw), overDn = Math.max(0, spRaw - L);
+    const ts = cs(s + dir * cfg.ahead), ac = cenAt(ts);
     const bedT = rigBedAt(f, ts, cs);
     // 瞄准抬高量取「床面 +30」与「断面中心地表 +20」的较大者：
     // 横向居中后中心点可能比河床高出几十米，只按床面抬会瞄准到山体里
     const tX = ac.x, tY = Math.max(bedT + 30, ac.y + 20), tZ = ac.z;
     const at = lt => spRaw < 0
-      ? { x: c0.x - t.x * over - t.z * lt, z: c0.z - t.z * over + t.x * lt }
-      : { x: c.x - t.z * lt, z: c.z + t.x * lt };
+      ? { x: c0.x - t.x * overUp - t.z * lt, z: c0.z - t.z * overUp + t.x * lt }
+      : spRaw > L
+        ? { x: cL.x + t.x * overDn - t.z * lt, z: cL.z + t.z * overDn + t.x * lt }
+        : { x: c.x - t.z * lt, z: c.z + t.x * lt };
     /* 2) 高度求解（2026-11-13 重做）。
        旧写法只取「谷底 + alt」，再逐档抬高 —— 在峡谷里同一侧的山脊会横在
        相机与水头之间，实测 28~34% 的节点视线仍被挡，且三档侧偏在节点间跳来
@@ -1781,29 +1810,35 @@ function bakeRig(mode) {
        保证相机在局部山脊之上；仍被挡时再逐级 +160 m，且**记录最优解**而不是
        第一档。上限 bedT + 1.9×alt，避免山区把相机顶到 2 km（那样俯角就成了拍地图）。 */
     const p0 = at(cfg.lat * side);
+    const hug = mode === 'front';   // 扑面贴地：跳过「顶到山脊之上」，保住平视机位
     let lmax = -Infinity;
     for (let a = 0; a < 8; a++) {
       const ang = a * Math.PI / 4;
       lmax = Math.max(lmax, terrainTriY(p0.x + Math.cos(ang) * 420, p0.z + Math.sin(ang) * 420));
     }
     const yLo = bedT + altK, yHi = bedT + altK * 1.9;
-    const py0 = Math.max(yLo, lmax + 140, groundAt(p0.x, p0.z) + CAM_AUTO_CLEAR);
+    // 扑面只贴沟床 + 小余量（不 +lmax140、不 +CAM_AUTO_CLEAR），否则平视变俯视
+    const py0 = hug
+      ? Math.max(rigBedAt(f, sp, cs) + altK, groundAt(p0.x, p0.z) + WALL_CLEAR)
+      : Math.max(yLo, lmax + 140, groundAt(p0.x, p0.z) + CAM_AUTO_CLEAR);
     let px = p0.x, pz = p0.z, py = py0, bestLos = 1e9;
+    const rise = hug ? 40 : 160;   // 贴地避让步长收窄，别一抬就把水墙俯成地图
     for (let k2 = 0; k2 <= 3; k2++) {
-      const yy = Math.min(py0 + 160 * k2, yHi + 400);
+      const yy = Math.min(py0 + rise * k2, hug ? py0 + 120 : yHi + 400);
       const los = losPenalty(px, yy, pz, tX, tY, tZ);
       if (los < bestLos) { bestLos = los; py = yy; }
       if (los <= 4) { py = yy; break; }
     }
-    /* 3) 瞄准点重选（2026-11-13）：如果从这台机位看不到 s+ahead 的沟道点，
-       就在前方/后方 ±360 m 内找一个真正能看见的沟道点当目标 —— 否则镜头会
-       整整一段对着挡住水头的山嘴。实测这一步把「视线被挡」的节点从 27% 降到个位数。 */
+    /* 3) 瞄准点重选（2026-11-13）：如果从这台机位看不到瞄准点 ts 处的沟道点，
+       就在前后 ±360 m 内找一个真正能看见的沟道点当目标 —— 否则镜头会
+       整整一段对着挡住水头的山嘴。实测这一步把「视线被挡」的节点从 27% 降到个位数。
+       迎面模式 ts 在水头后方，这里同样以 ts 为基准向两侧找，方向无关。 */
     let tXf = tX, tYf = tY, tZf = tZ;
-    if (bestLos > 4) {
+    if (!hug && bestLos > 4) {
       let found = false;
       for (let d = 40; d <= 360 && !found; d += 40) {
         for (const sg of [1, -1]) {
-          const ss = cs(s + cfg.ahead + sg * d), cc = cenAt(ss);
+          const ss = cs(ts + sg * d), cc = cenAt(ss);
           const cy = cc.y + 30;
           if (losPenalty(px, py, pz, cc.x, cy, cc.z) <= 4) {
             tXf = cc.x; tYf = cy; tZf = cc.z; found = true; break;
@@ -1879,6 +1914,8 @@ function updateRigBaked(dt, mode) {
   const lead = Math.max(0, Math.min(rig.vel / Math.max(cfg.sRate, 0.6), 700));
   const tgtS = Math.min(L, rig.headS + lead);
   rig.s = snap ? tgtS : rig.s + (tgtS - rig.s) * (1 - Math.exp(-dt * cfg.sRate));
+  // 迎流时限制滤波滞后，避免高速播放时前锋越过机位。
+  if (mode === 'front') rig.s = clamp(rig.s, Math.max(0, hd - 45), Math.min(L, hd + 45));
   if (DS) rig.s = Math.max(0, Math.min(L, rig.s + DS));
   if (!rigSample(mode, rig.s, rig.pos, rig.aim)) return;
   /* 收尾推进（2026-11-14，用户：「镜头就到吉隆口岸就行了」）：
@@ -1886,6 +1923,33 @@ function updateRigBaked(dt, mode) {
      收在口岸被冲击的那一下 —— 否则整段视频的终点是 3 km 外的一个小点。
      不改烘焙轨迹：rig.s 仍是里程的确定函数，这里只是把 pos/aim 往口岸混过去，
      没有反馈环。?endpush=0 关闭。 */
+  if (mode === 'front') {
+    // 中轴线可能落在干坡上。对前锋附近的湿点按水深加权，避免跟着单个网格跳动。
+    const tangent = rigTangent(hd, f, L);
+    let sum = 0, x = 0, y = 0, z = 0;
+    for (const behind of [0, 45, 90, 135]) {
+      const c = cenAt(Math.max(0, hd - behind));
+      for (let offset = -225; offset <= 225; offset += 25) {
+        const px = c.x - tangent.z * offset, pz = c.z + tangent.x * offset;
+        const w = f.waterY(px, pz, f.tField);
+        if (w.h < FRONT_H_VIS) continue;
+        const weight = Math.sqrt(w.h) / (1 + behind / 90);
+        sum += weight;
+        x += px * weight;
+        y += w.y * weight;
+        z += pz * weight;
+      }
+    }
+    if (sum > 0) rig.aim.set(x / sum, y / sum + 12, z / sum);
+    rig.pos.y = Math.max(rig.pos.y, rig.aim.y + 55);
+    // 沿视线检查近处山坡，反算刚好越过遮挡所需的机位高度。
+    for (let i = 1; i <= 10; i++) {
+      const u = i / 12;
+      rigTmp.lerpVectors(rig.pos, rig.aim, u);
+      const gap = groundAt(rigTmp.x, rigTmp.z) + 14 - rigTmp.y;
+      if (gap > 0) rig.pos.y += Math.min(gap / (1 - u), 45);
+    }
+  }
   const ek = (mode === 'follow' && END_PUSH)
     ? smooth(clamp((rig.s - (L - 1800)) / 1300, 0, 1)) : 0;
   if (ek > 0) {
@@ -2081,35 +2145,58 @@ function updateCineCamera(dt) {
   if (cineSnap) { rig.snap = true; cineSnap = false; }
   updateRigBaked(dt, 'cine');
 }
-/* 视角按钮互斥高亮（2026-11-13）：工具条现在有两个"成片视角"——
-   「全景俯拍」（整条沟谷一屏）+「洪水航拍」（贴水跟拍），只可能有一个生效；
-   用户拖画布接管后两个都要灭掉，否则会以为还在自动运镜。 */
+function updateFrontCamera(dt) {
+  if (frontSnap) { rig.snap = true; frontSnap = false; }
+  updateRigBaked(dt, 'front');
+}
 function syncViewBtns(which) {
-  $('btn-ov').classList.toggle('active', which === 'overview');
-  $('btn-flood').classList.toggle('active', which === 'cine');
+  for (const [id, mode] of [['btn-ov','overview'], ['btn-flood','cine'], ['btn-front','front']]) {
+    const btn = $(id);
+    btn.classList.toggle('active', which === mode);
+    btn.setAttribute('aria-pressed', String(which === mode));
+  }
+}
+/* 两种跟拍共用的图层/运镜准备：开跟拍时强制打开洪水实景三图层、关静态场、
+   停自动旋转和飞行；关时只恢复图层，不碰时间轴。 */
+function prepareFollowLayers() {
+  if (state.engine !== 'three') setEngine('three');
+  state.layers.flood = true;
+  state.layers.debris = true;
+  state.layers.spray = true;
+  state.layers.field = false;
+  $('layer-list').querySelectorAll('input').forEach(el => {
+    el.checked = !!state.layers[el.dataset.layer];
+  });
+  applyLayers();
+  autoFly = false;
+  state.rotating = false;
+  controls.autoRotate = false;
+  $('btn-rotate').classList.remove('active');
 }
 function enableCine(on) {
+  if (on && frontCam) { frontCam = false; frontSnap = false; }  // 三态互斥
   cineCam = on;
   cineSnap = on;
   syncViewBtns(on ? 'cine' : null);
   if (on) {
-    if (state.engine !== 'three') setEngine('three');
-    state.layers.flood = true;
-    state.layers.debris = true;
-    state.layers.spray = true;
-    state.layers.field = false;
-    $('layer-list').querySelectorAll('input').forEach(el => {
-      el.checked = !!state.layers[el.dataset.layer];
-    });
-    applyLayers();
-    autoFly = false;
-    state.rotating = false;
-    controls.autoRotate = false;
-    $('btn-rotate').classList.remove('active');
-    pushLog('洪水航拍已开启：GPU 高度场水面、前锋泡沫、碎冰翻滚与飞溅扬尘；镜头跟随水头。', 'info', state.t);
+    prepareFollowLayers();
+    pushLog('洪水航拍已开启：镜头在水头侧后方跟随推进，再次点击侧后跟拍可退出。', 'info', state.t);
   } else {
     applyLayers();
     pushLog('退出洪水航拍，回到自由视角。', 'info', state.t);
+  }
+}
+function enableFront(on) {
+  if (on && cineCam) { cineCam = false; cineSnap = false; }  // 三态互斥
+  frontCam = on;
+  frontSnap = on;
+  syncViewBtns(on ? 'front' : null);
+  if (on) {
+    prepareFollowLayers();
+    pushLog('迎流视角已开启，镜头从下游朝向前锋，随前锋后退。', 'info', state.t);
+  } else {
+    applyLayers();
+    pushLog('退出迎流视角，回到自由视角。', 'info', state.t);
   }
 }
 const markFloodJump = () => { if (flood) flood.markJump(); };
@@ -2298,7 +2385,7 @@ function applyLayers() {
   // 实景洪水水面开时，旧的「示意流深场」自动让位，避免两层水叠在一起
   flowMesh.visible = L.field && !L.flood;
   if (flood) flood.setLayers(L);
-  frontMarker.visible = L.channel && !cineCam && !rigStatic;   // 跟拍里保留，见主循环注释
+  frontMarker.visible = L.channel && !cineCam && !frontCam && !rigStatic;   // 跟拍里保留，见主循环注释
   channelLine.visible = L.channel && !immersiveCam();
   glacierGroup.visible = L.glacier;
   if (iceTrackMesh) iceTrackMesh.visible = L.glacier;
@@ -2413,7 +2500,7 @@ function bindEvents() {
     if (state.playing) autoFly = true;
     flight = null; followSnap = false;
     // 播放不改视角按钮高亮：跟拍不算「洪水航拍」，也没有对应按钮
-    if (state.playing) syncViewBtns(cineCam ? 'cine' : null);
+    if (state.playing) syncViewBtns(cineCam ? 'cine' : frontCam ? 'front' : null);
     $('btn-play').textContent = state.playing ? '暂停' : '播放';
     if (state.playing && state.t >= computeFrame(0, state.vol).total - 1) state.t = 0;
   });
@@ -2430,16 +2517,18 @@ function bindEvents() {
     if (state.engine === 'cesium') resetCesiumView();
     // 2026-11-14 用户：全链条推演默认用「洪水航拍」视角，不再是静态默认机位。
     // enableCine 内部会切图层、关自动旋转、点亮航拍按钮；已在航拍时不重复开启。
-    else if (!cineCam) enableCine(true);
+    else if (!cineCam && !frontCam) enableCine(true);
     refresh();
   });
   $('btn-reset').addEventListener('click', resetView);
   $('btn-flood').addEventListener('click', () => enableCine(!cineCam));
+  $('btn-front').addEventListener('click', () => enableFront(!frontCam));
   /* 全景俯拍（2026-11-13 用户要求）：与「洪水航拍」并列的第二个成片视角。
      只做视角切换 —— 不重置时间轴、不重播水面，推演播到一半也能随时切回全景看全局。 */
   $('btn-ov').addEventListener('click', () => {
     if (state.engine !== 'three') setEngine('three');
     if (cineCam) enableCine(false);
+    if (frontCam) enableFront(false);
     autoFly = false; flight = null; followSnap = false;
     state.rotating = false;
     controls.autoRotate = false;
@@ -2450,8 +2539,10 @@ function bindEvents() {
   });
   $('btn-rotate').addEventListener('click', () => {
     const next = !state.rotating;
-    // 航拍与自动旋转互斥：两者都改相机，叠加会抖。开旋转先退出航拍。
+    // 航拍/迎面与自动旋转互斥：两者都改相机，叠加会抖。开旋转先退出跟拍。
     if (next && cineCam) enableCine(false);
+    if (next && frontCam) enableFront(false);
+    if (next) syncViewBtns(null);
     state.rotating = next;
     controls.autoRotate = next;
     $('btn-rotate').classList.toggle('active', next);
@@ -2526,6 +2617,9 @@ function syncCesium(f) {
 function setEngine(engine) {
   if (engine !== 'three' && engine !== 'cesium') return;
   if (engine === state.engine && (engine === 'three' || cesiumRequested)) return;
+  if (engine === 'cesium') syncViewBtns(null);
+  if (engine === 'cesium' && frontCam) enableFront(false);
+  if (engine === 'cesium' && cineCam) enableCine(false);
   state.engine = engine;
   const isC = engine === 'cesium';
   document.body.classList.toggle('cesium', isC);
@@ -2619,7 +2713,7 @@ function refresh() {
   flowUniforms.uTime.value = f.ratio * FIELD_T_SCALE;
   const c = cenAt(markerAt);
   frontMarker.position.set(c.x, c.y + 95, c.z);
-  frontMarker.visible = state.layers.channel && !cineCam && f.ratio < 0.999;
+  frontMarker.visible = state.layers.channel && !cineCam && !frontCam && f.ratio < 0.999;
 
   // 源区冰川失稳后消融（相对坐标，整组缩放不会甩离沟谷）
   const melt = clamp(f.ratio / 0.14, 0, 1);
@@ -2632,10 +2726,10 @@ function refresh() {
   lakeMesh.material.opacity = 0.62 * lakeK;
   impactRing.material.opacity = 0.9 * lakeK;
   impactFill.material.opacity = 0.20 * lakeK;
-  lakeMesh.visible = state.layers.lake && !cineCam && lakeK > 0.01;
+  lakeMesh.visible = state.layers.lake && !cineCam && !frontCam && lakeK > 0.01;
   // 受灾范围圈与虚线圆是态势符号，航拍画面里去掉，避免「示意图」感
-  impactRing.visible = state.layers.lake && !cineCam && lakeK > 0.01;
-  impactFill.visible = state.layers.lake && !cineCam && lakeK > 0.01;
+  impactRing.visible = state.layers.lake && !cineCam && !frontCam && lakeK > 0.01;
+  impactFill.visible = state.layers.lake && !cineCam && !frontCam && lakeK > 0.01;
 
 
   if (f.stageIdx !== lastStageIdx) {
@@ -2706,12 +2800,13 @@ function loop(now) {
       // 2026-11-14 用户最终口径：到达终点**只做一件事 —— 开始自动旋转**。
       // 不切全景俯拍、不切机位，之后没有任何镜头动作；相机就停在终点
       // （水头）当前这个视角上原地环绕（OrbitControls 绕 controls.target）。
-      // 必须做的一步是退出航拍：否则 updateCineCamera 每帧还在往 rig.aim 上写相机，
-      // autoRotate 会被它覆盖，表现为按钮亮了但画面不动。
-      // 只在 cineCam 仍为真且是 Three.js 视图时做 —— 用户中途拖画布 / 手动切过视角时
-      // onUserTakeover 已退出航拍，这时不该把相机抢回来。
-      if (cineCam && state.engine === 'three') {
-        enableCine(false);                 // 内部已 syncViewBtns(null)，两个视角按钮同步熄灭
+      // 必须做的一步是退出跟拍：否则 updateCineCamera / updateFrontCamera 每帧还在往
+      // rig.aim 上写相机，autoRotate 会被它覆盖，表现为按钮亮了但画面不动。
+      // 只在跟拍仍为真且是 Three.js 视图时做 —— 用户中途拖画布 / 手动切过视角时
+      // onUserTakeover 已退出跟拍，这时不该把相机抢回来。
+      if ((cineCam || frontCam) && state.engine === 'three') {
+        if (cineCam) enableCine(false);    // 内部已 syncViewBtns(null)，视角按钮同步熄灭
+        if (frontCam) enableFront(false);
         autoFly = false; followSnap = false;
         if (flight) {
           pendingAutoRotate = true;        // 真有飞行动画在跑就等它走完，避免两套运镜抢相机
@@ -2733,8 +2828,9 @@ function loop(now) {
     return;
   }
 
-  // 洪水航拍优先；播放时默认走战术俯视机位（逐帧连续跟随，不再按阶段跳飞）
-  if (cineCam) updateCineCamera(dt);
+  // 成片视角优先：迎面 > 洪水航拍 > 播放跟拍；三者互斥，互不抢相机。
+  if (frontCam) updateFrontCamera(dt);
+  else if (cineCam) updateCineCamera(dt);
   else if (autoFly && !flight) updateDisasterFollow(dt);
   // 洪水实景层：GPU 子步长推进（ping-pong 计算 pass）必须在主场景渲染之前；
   // 视距只改水面视觉放大系数，不改 KPI 数值
@@ -2770,7 +2866,8 @@ function loop(now) {
   // 前锋球在「跟拍」里保留（2026-11-15）：镜头现在就是跟着它走的，球是用户
   // 判断「前缘在哪」的参照物；只有洪水航拍（cine）与 ?rig= 定点验收才收起，
   // 因为那两种景别里它会被当成穿帮的浮点。
-  frontMarker.visible = state.layers.channel && !cineCam && !rigStatic && fNow.ratio < 0.999;
+  // 扑面贴地近景里前缘球会挡在水墙正中穿帮，和洪水航拍一样收起；球的位置由水墙本身表达
+  frontMarker.visible = state.layers.channel && !cineCam && !frontCam && !rigStatic && fNow.ratio < 0.999;
   lakeMesh.visible = state.layers.lake && !imm && lakeKVal > 0.01;
   impactRing.visible = state.layers.lake && !imm && lakeKVal > 0.01;
   impactFill.visible = state.layers.lake && !imm && lakeKVal > 0.01 && nearK < 0.55;
@@ -2816,6 +2913,18 @@ function loop(now) {
   // 必须把 dt 传给 update()：r160 才按真实时间算自动旋转角速度，
   // 否则 autoRotate 走「每帧固定角」分支，低帧率下慢到几乎不动（表现为按钮没用）。
   controls.update(dt);
+  // 迎流时逐渐拓宽视野，退出后平滑恢复。
+  {
+    let targetFov = BASE_FOV;
+    if (frontCam && state.engine === 'three') {
+      const fv = computeFrame(state.t, state.vol).ratio;
+      targetFov = BASE_FOV + (WALL_FOV_MAX - BASE_FOV) * smoothstep01(clamp(fv / 0.85, 0, 1));
+    }
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 2.5));
+      camera.updateProjectionMatrix();
+    }
+  }
   /* 冲击机震（2026-11-15 v2）：幅度 18 → 46 场景单位、时长 0.45 → 0.95 s，
      并按 (t/0.95)^1.6 衰减 —— 比平方衰减稍慢，尾巴更明显，「震感」才留得住。
      1.1 km 冲击视距下 46 单位约 18~22 px，是「镜头被撞了一下」而不是「画面在发抖」。
@@ -2933,6 +3042,17 @@ async function boot() {
   // ?follow=1 静态进入全链条跟拍（不自动播放时间），供多时刻构图验收
   if (qs.get('follow') === '1' && qs.get('engine') !== 'cesium') {
     state.playing = false; autoFly = true; followSnap = true;
+  }
+  /* 扑面视角（2026-12-18）：?cam=wall（也认 front）直接进入，停在当前 t 的水头前方。
+     ?wallback=米 调机位在头前多远（150~2000）、?wallalt=米 调贴沟床抬高（20~600），
+     兼容旧参数名 frback/fralt。微调须在 enableFront 触发烘焙前写回 RIG.front。 */
+  const qFrBack = parseFloat(qs.get('wallback') || qs.get('frback'));
+  const qFrAlt = parseFloat(qs.get('wallalt') || qs.get('fralt'));
+  if (Number.isFinite(qFrBack) && qFrBack >= 150 && qFrBack <= 2000) RIG.front.back = qFrBack;
+  if (Number.isFinite(qFrAlt) && qFrAlt >= 20 && qFrAlt <= 600) RIG.front.alt = qFrAlt;
+  if ((qs.get('cam') === 'wall' || qs.get('cam') === 'front') && qs.get('engine') !== 'cesium') {
+    state.playing = false;
+    enableFront(true);
   }
   // ?rig=后退弧长,横向偏移,离水面高度,瞄准前移 —— 构图验收定点入口（不影响默认播放）
   const qRig = (qs.get('rig') || '').split(',').map(Number);
@@ -3113,7 +3233,7 @@ async function boot() {
     return {
       pos: camera.position.toArray().map(v => +v.toFixed(1)),
       target: controls.target.toArray().map(v => +v.toFixed(1)),
-      cineCam, autoFly, rotating: state.rotating, autoCam: !!state.autoCam,
+      cineCam, frontCam, autoFly, rotating: state.rotating, autoCam: !!state.autoCam,
       flight: !!flight,
       t: +state.t.toFixed(1),
       dist: +camera.position.distanceTo(controls.target).toFixed(1),
@@ -3430,8 +3550,9 @@ async function boot() {
   // 用户一拖画布，onUserTakeover 会立刻把它关掉（用户操作永远优先）。
   const qs0 = new URLSearchParams(location.search);
   const diagMode = qs0.has('t') || qs0.has('cine') || qs0.has('follow') ||
-                   qs0.has('rig') || qs0.has('diag') || qs0.get('engine') === 'cesium';
-  if (!rigStatic && !diagMode && !cineCam && !autoFly && state.engine === 'three') {
+                   qs0.has('rig') || qs0.has('diag') || qs0.get('cam') === 'front' ||
+                   qs0.get('engine') === 'cesium';
+  if (!rigStatic && !diagMode && !cineCam && !frontCam && !autoFly && state.engine === 'three') {
     state.rotating = true;
     controls.autoRotate = true;
     $('btn-rotate').classList.add('active');

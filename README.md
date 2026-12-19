@@ -1,5 +1,7 @@
 # 青藏高原冰冻圈灾害数字孪生系统（Cryo-floods）
 
+[项目导览与排查指南](research/docs/项目导览.md) · [Flask 路由与源码索引](research/docs/路由索引.md)
+
 基于 Flask + OpenLayers 的 WebGIS 数字孪生系统，面向青藏高原冰冻圈灾害（洪水、融雪、冰川、冻土）的**数据库管理、灾害过程模拟、风险评估与决策支持**。
 
 ## 功能模块
@@ -11,14 +13,14 @@
 | 模拟预测 | `simulate.html` | LSTM 径流模拟（/api/simulate/runoff）、洪水淹没分析（/api/simulate/flood-inundation）、融雪洪水识别（/api/snowmelt/identify），支持导出淹没统计CSV与结果GeoTIFF |
 | 风险评估 | `alert.html` | 栅格像元级洪水风险评估 R = 危险性 × 暴露度 × 脆弱性（/api/alert/risk_assessment），输出 5 级分级 GeoTIFF，支持导出统计CSV / 下载GeoTIFF / 保存图表PNG |
 | 决策支持 | `decision.html` | 冰冻圈灾害大模型（/api/llm/chat，SSE 流式，**检索增强**：回答自动引用系统真实灾害案例/县域数据/方法学并标注 [数据源]）+ **院士专家名录**（/api/expert/profiles）+ **防灾实例 / 工程措施 / 非工程措施**（/api/decision/content），密钥仅存后端 |
-| 三维地形 | `terrain3d.html` | **雅鲁藏布江流域三维地形**（Three.js 引擎）：按流域边界裁剪的立体地形块 + 贴合地形的边界线；Terrarium 公开高程 + 三维卫星影像 / 地形明暗图双贴图，可垂直夸张、切贴图、自动旋转；数据由 `research/pipeline/preprocess/build_terrain_page.py --basin 雅鲁藏布江 --region-id yarlung --zoom 10 --mesh 700` 生成（4.4MB），渲染完全本地。入口：各页「决策支持」下拉第一项「三维示范区」 |
+| 三维示范区 | `terrain3d.html` | 通过 iframe 加载 [吉隆灾害链演示](webgis_frontend/terrain3d/demo/index.html)，用 Three.js 展示地形、洪水推进与碎屑运动。入口位于「决策支持」菜单。 |
 | 系统管理 | `admin.html` | 用户 / 角色 / 权限 CRUD、操作日志与图表统计、系统状态、数据文件管理（阈值/模型/上传数据）、冰冻圈灾害大模型提示词设置，需登录 |
 
 ## 技术栈
 
-- 后端：Flask（蓝图 + 会话认证）、SQLite（`admin.db` 用户/角色/日志；`TibetanPlateau_index.db` / `era5_index.db` 数据索引）
+- 后端使用 Flask 蓝图与会话认证。SQLite 数据库位于 `data/processed/db/`，包括账号与日志库 `admin.db`、气象索引 `TibetanPlateau_index.db` 和专题库 `webgis_*.db`。
 - 计算：rasterio / geopandas / shapely / scipy / numpy / torch（LSTM）/ matplotlib（出图与 GIF）
-- 前端：原生 HTML/JS/CSS，OpenLayers / ECharts / Font Awesome / Google Fonts 均本地托管（js/lib、css/lib、css/fonts），可离线运行（在线高德底图瓦片除外）；三维示范区用 Cesium 1.146（`webgis_frontend/cesium/` 自托管，quantized-mesh 地形瓦片本地生成）
+- 前端使用原生 HTML、JavaScript、CSS、OpenLayers 和 ECharts。吉隆演示使用 Three.js，Cesium 页面另有本地引擎和瓦片服务。在线底图、地理编码与模型问答需要网络。
 - 外部服务：高德地理编码 API（`/modules/geocode`）、DeepSeek API（冰冻圈灾害大模型）
 
 ## 快速开始
@@ -36,10 +38,10 @@
 3. 启动：
 
    ```bash
-   # 方式一：脚本一键启动（自动选用 venv 或系统 python）
+   # 使用随盘运行时启动，需已有 .runtime/python/python.exe
    powershell -ExecutionPolicy Bypass -File .\run.ps1
-   # 方式二：直接运行
-   python webgis_backend\app.py
+   # 若使用步骤 1 中激活的虚拟环境，直接启动 Flask 应用
+   python webgis_backend/app.py
    ```
 
 4. 浏览器访问 <http://127.0.0.1:5000/>。系统管理页 <http://127.0.0.1:5000/admin.html> 需登录。
@@ -48,8 +50,8 @@
 
 ## 换机器运行（硬盘随身版）
 
-Python 运行时内嵌在项目目录内（`.runtime/`），因此**整块硬盘插到任意一台 Windows 电脑上都能直接跑**，
-不要求目标机器装过 Python，盘符从 `F:` 变成 `G:`/`E:` 也不影响。
+随盘启动使用 `.runtime/` 中的 Python。迁移前核对数据、配置和运行时是否齐全，单独克隆源码无法带齐这些本地资源。
+启动顺序为 `run.bat → run.ps1 → scripts/start.py`。缺少内嵌解释器时，按下方步骤重建运行时，或用上方虚拟环境方式直接运行应用。
 
 ```powershell
 # 1. 体检：一次性确认运行时 / 依赖 / 数据 / 写入权限
@@ -61,13 +63,13 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1
 
 浏览器会自动打开 <http://127.0.0.1:5000/>。端口被占用时换端口：`.\run.ps1 -Port 5001`。
 
-### 为什么换机器就能用
+### 换机检查清单
 
 | 部件 | 换机后 | 说明 |
 | --- | --- | --- |
-| 源码 / 前端 / 文档 | 可用 | 全部基于 `BASE_DIR` 相对解析，无绝对路径 |
-| `data/`（83GB） | 可用 | 跟着硬盘走，未入库 |
-| `.env` 密钥 | 可用 | 在硬盘上，且未入库 |
+| 源码 / 前端 / 文档 | 核对 | 从项目根启动，检查研究脚本的外部输入路径 |
+| `data/` | 核对 | 检查原始数据、模型、索引及输出目录写权限 |
+| `.env` | 核对 | 单独保管，缺失时参考 .env.example 配置 |
 | Python 运行时 | 可用 | 内嵌在 `.runtime/`，`sys.prefix` 由 exe 位置推导 |
 
 > 原先使用 `.venv`，其 `pyvenv.cfg` 把母解释器钉死在
@@ -118,10 +120,11 @@ Cryo-floods/
 │   │   └── utils.py           # 公共工具（缓存 / 路径安全校验）
 ├── webgis_frontend/           # 前端（Flask 直接托管）
 │   ├── *.html                 # index / query / simulate / alert / decision / admin / login
-│   ├── cesium/                # Cesium 1.146 Build（三维示范区自托管引擎，Apache-2.0）
+│   ├── terrain3d/demo/        # 吉隆演示入口、Three.js 脚本、场数据与样式
+│   ├── cesium/                # Cesium 页面使用的本地引擎
 │   ├── js/                    # main / query / simulate / alert / decision / admin / login / geotiff / scene3d / ui-components
 │   └── css/                   # styles.css / components.css
-├── research/                  # 研究与验证资产（非运行时）
+├── research/                  # 科研、测试和文档，知识库构建会读取方法学文档
 │   ├── README.md              # 目录职责 / 运行约定 / 路径约定
 │   ├── _paths.py              # 项目根定位（project_root / data_dir / frontend_dir）
 │   ├── environment.ipynb      # 环境自检：依赖、关键数据、脚本清点
@@ -196,12 +199,12 @@ python -m pytest research/tests/ -q
 - 冰冻圈灾害大模型：`/api/llm/chat`（SSE，检索增强：自动注入系统真实数据并要求 [数据源] 标注）、`/api/llm/health`
 - 专家名录：`/api/expert/profiles`（支持 `?field=` 领域筛选、`?q=` 搜索）、`/api/expert/fields`（领域分类）
 - 决策内容：`/api/decision/content`（防灾实例 10 例 / 工程措施 20 条 / 非工程措施 12 条，含来源）
-- 三维示范区：`/api/3d/regions`、`/api/3d/regions/<id>`；地形瓦片 `/tiles3d/<region>/terrain/layer.json` 与 `/tiles3d/<region>/terrain/<z>/<x>/<y>.terrain`（quantized-mesh，TMS 网格 2^(z+1)×2^z）；矢量 `/tiles3d/<region>/vectors/<name>.geojson`；引擎静态资源 `/cesium/*`
+- Cesium 区域与瓦片服务：`/api/3d/regions`、`/api/3d/regions/<id>`；地形瓦片 `/tiles3d/<region>/terrain/layer.json` 与 `/tiles3d/<region>/terrain/<z>/<x>/<y>.terrain`（quantized-mesh，TMS 网格 2^(z+1)×2^z）；矢量 `/tiles3d/<region>/vectors/<name>.geojson`；引擎静态资源 `/cesium/*`
 - 系统：`/api/system/status`、`/api/health`；管理：`/api/admin/*`（需登录+权限）
 
 ## 已知边界与后续规划
 
 - 动画/路径规划/应急资源调度等决策支持功能为“构想/待完善”状态（详见 `research/docs/04_论文与规划/青藏高原冰冻圈灾害数字孪生系统构建.md`）。
-- 三维示范区（决策支持 → 三维示范区页签）：全域地形 z0–z12 已本地化，影像为高德在线瓦片（需联网；断网时地形/矢量仍可用）。DEM 为 SRT 源（约90m），含空洞回填痕迹，陡峰高程偏低；掩膜外远场为常量填充的平缓地形。三维数据一次性生成命令见 `research/docs/01_技术思路/07_三维示范区建设方案.md`。
+- 吉隆演示使用已有场数据展示宏观淹没与到达时间。表面波动、泡沫和碎冰用于表现过程，不能从动画直接推算洪峰流量或流速。Cesium 地形建设资料见 `research/docs/01_技术思路/07_三维示范区建设方案.md`。
 - 已有自动化冒烟测试（`research/tests/smoke_test.py`）与 pytest 套件（`research/tests/test_scene3d.py` 等），尚未接入 CI；风险评估与模拟为同步计算，长时段任务会阻塞请求线程，建议后续引入任务队列与进度轮询。
 - 前端库/字体已本地化，离线可用；地图底图瓦片仍走高德在线服务，完全离线需另配本地瓦片服务或预缓存。

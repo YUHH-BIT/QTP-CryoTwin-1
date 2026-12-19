@@ -22,4 +22,12 @@ if ($NoBrowser)  { $argsList += '--no-browser' }
 if ($Debug)      { $argsList += '--debug' }
 
 & $py $argsList
-exit $LASTEXITCODE
+$code = $LASTEXITCODE
+# 双击快捷方式直接跑 run.ps1 时，失败后窗口会立刻关掉、什么都看不到；
+# 由 run.bat 拉起时（它自己会 pause）不重复暂停。
+if ($code -ne 0 -and -not $env:QTP_LAUNCHER_CHILD -and -not $env:QTP_NO_PAUSE) {
+    Write-Host ''
+    Write-Host '  启动失败：请把上面的报错信息发给维护者。' -ForegroundColor Yellow
+    Read-Host '按回车键关闭窗口'
+}
+exit $code

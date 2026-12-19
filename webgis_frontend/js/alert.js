@@ -1098,31 +1098,6 @@ function showNoInundationGuide(detail, startDate, endDate) {
     });
 }
 
-// 弹窗标题栏拖动
-function _makeRiskModalDraggable() {
-    const modal = document.getElementById('risk-result-modal');
-    const header = modal.querySelector('.risk-result-modal-header');
-    let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-    header.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button')) return;  // 点按钮不拖动
-        dragging = true;
-        const rect = modal.getBoundingClientRect();
-        // 由 translate(-50%,-50%) 居中对齐切换为 left/top 定位，便于拖动
-        modal.style.transform = 'none';
-        modal.style.left = rect.left + 'px';
-        modal.style.top = rect.top + 'px';
-        startX = e.clientX; startY = e.clientY;
-        origLeft = rect.left; origTop = rect.top;
-        e.preventDefault();
-    });
-    document.addEventListener('mousemove', (e) => {
-        if (!dragging) return;
-        modal.style.left = (origLeft + e.clientX - startX) + 'px';
-        modal.style.top = (origTop + e.clientY - startY) + 'px';
-    });
-    document.addEventListener('mouseup', () => { dragging = false; });
-}
-
 // 绑定结果面板事件（script 在 body 末尾，DOM 已就绪）
 (function() {
     const closeBtn = document.getElementById('risk-modal-close');
@@ -1148,5 +1123,4 @@ function _makeRiskModalDraggable() {
         window.location.href = 'simulate.html?cat=flood-simulate';
     });
 
-    _makeRiskModalDraggable();
 })();

@@ -11,12 +11,14 @@
 """
 import argparse
 import io
+import json
 import os
 import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
@@ -39,6 +41,15 @@ def port_free(port):
         return False
     finally:
         s.close()
+
+
+def instance_running(url, timeout=5):
+    """端口被占用时，判断占用者是不是本系统（/api/health 带本系统标识）。"""
+    try:
+        with urllib.request.urlopen(url + 'api/health', timeout=timeout) as r:
+            return json.loads(r.read().decode('utf-8')).get('service') == 'cryo-floods-webgis'
+    except Exception:
+        return False
 
 
 def open_browser_when_ready(url, port, timeout=300):
@@ -64,9 +75,7 @@ def main():
     ap.add_argument('--host', default=None)
     ap.add_argument('--no-browser', action='store_true')
     ap.add_argument('--debug', action='store_true',
-                    help='兼容旧用法：现在默认即为调试模式')
-    ap.add_argument('--no-debug', action='store_true',
-                    help='关闭调试模式（演示/交付用）')
+                    help='打开调试模式（默认关闭，启动更快）')
     a = ap.parse_args()
 
     port = a.port or int(os.environ.get('PORT', '5000'))
@@ -117,8 +126,17 @@ def main():
 
     # 4. 端口
     if not port_free(port):
+        # 再双击一次快捷方式时，旧实例往往还占着端口：直接开浏览器指过去，
+        # 而不是报错退出（快捷方式走 run.ps1，失败时窗口一闪就关，用户看不到原因）。
+        if instance_running(url):
+            print()
+            print('  [!] 端口 %d 上已有本系统在运行，不再重复启动' % port)
+            print('      直接打开浏览器 → %s' % url)
+            if not a.no_browser:
+                webbrowser.open(url)
+            return 0
         print()
-        print('  [!] 端口 %d 被占用。换端口： .\\run.bat 后改用 .\\run.ps1 -Port %d' % (port, port + 1))
+        print('  [!] 端口 %d 被其他程序占用。换端口： .\\run.bat 后改用 .\\run.ps1 -Port %d' % (port, port + 1))
         print('      或先关闭占用该端口的程序，然后重试。')
         return 1
     print('  [√] 端口 %d 空闲' % port)
@@ -133,10 +151,10 @@ def main():
     mpl = os.path.join(ROOT, '.runtime', 'mplconfig')
     os.makedirs(mpl, exist_ok=True)
     env['MPLCONFIGDIR'] = mpl
-    # 2026-12-10 起默认开调试模式：改 .py 保存即生效，不用手动重启。
-    # reloader 是双进程、冷启动约 1 分钟，期间端口短暂不可连；演示/交付前
-    # 用 --no-debug 关掉（调试控制台对外暴露不安全）。
-    env['FLASK_CONFIG'] = 'production' if a.no_debug else 'development'
+    # 默认生产模式：单进程启动，reloader 不再把 torch 等重依赖导入两遍，
+    # 冷启动明显更快。需要改 .py 保存即生效时加 --debug（调试控制台会暴露，
+    # 仅本地开发用）。
+    env['FLASK_CONFIG'] = 'development' if a.debug else 'production'
 
     print()
     print('  启动中 → %s' % url)

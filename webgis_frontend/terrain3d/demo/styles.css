@@ -541,3 +541,19 @@ body.cesium #btn-rotate { display: none; }
   .sect-table td { padding: 5px 2px; }
   .focus-head { margin-bottom: 7px; }
 }
+
+/* 镜头选择独占首行，旋转和重置保留在下一行。 */
+.stage-tools { align-items:center; }
+.camera-modes {
+  order:-1; margin-left:auto; display:flex; padding:3px; gap:2px;
+  background:rgba(9,23,42,.92); border:1px solid var(--line-2);
+  border-radius:10px; box-shadow:0 4px 16px #03122344;
+}
+.stage-tools::before { content:""; order:-1; flex-basis:100%; height:0; }
+.camera-modes { order:-2 }
+.camera-modes .tool { font-size:12px; padding:6px 10px; color:#c5d8ed; background:none; border-color:transparent; }
+.camera-modes .tool:hover { background:#254466; color:white }
+.camera-modes .tool.active { color:#062638; background:#75dffa; font-weight:600 }
+.camera-modes .tool:focus-visible { outline:2px solid white }
+body.cesium .camera-modes #btn-front, body.cesium .camera-modes #btn-flood { display:none }
+@media(max-width:900px){ .camera-modes .tool { font-size:11px; padding:5px 4px } }

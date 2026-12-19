@@ -43,7 +43,7 @@
     .sim-result-modal-header {
       display: flex; justify-content: space-between; align-items: center;
       padding: 10px 14px; border-bottom: 1px solid var(--rhs-line, #334155);
-      cursor: move; user-select: none;
+      user-select: none;
     }
     .sim-result-modal-title { font-size: 16px; font-weight: 600; color: var(--mod-ink, #d1fae5); }
     .sim-result-modal-sub { font-size: 12px; color: var(--rhs-ink-2, #94a3b8); margin-top: 2px; }
@@ -748,7 +748,7 @@
     });
   </script>
   
-  <!-- 模拟结果弹窗（与风险评估弹窗一致：可拖动/可隐藏/可重开） -->
+  <!-- 模拟结果弹窗（与风险评估弹窗一致：可隐藏/可重开） -->
   <div class="sim-result-overlay" id="sim-result-overlay"></div>
   <button class="sim-result-reopen" id="sim-result-reopen" style="display:none;">
     <i class="fa fa-bar-chart"></i> 查看模拟结果
@@ -778,8 +778,8 @@
   <!-- OpenLayers 和自定义脚本（按依赖顺序加载） -->
   <script src="js/ui-components.js"></script>
   <script src="js/geotiff.js"></script>
-  <script src="js/main.js?v=20261128load1"></script>
-  <script src="js/simulate.js?v=20261211player9"></script>
+  <script src="js/main.js?v=20261219intro"></script>
+  <script src="js/simulate.js?v=20261219intro"></script>
   <script src="js/geotiff-render.js?v=20261211glass1"></script>
   <script src="js/meteo-query.js?v=4"></script>
   
