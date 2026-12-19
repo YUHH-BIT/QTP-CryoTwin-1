@@ -1,27 +1,18 @@
-/* ============================================================
-   meteo-query.js —— "气象水文"模块：温度 / 降水 数据查询与上图
-   ============================================================
-   触发入口：图层管理 → 气象水文 → "温度数据"/"降水数据" checkbox。
-
-   每个 checkbox 勾选后展开二级面板（对应 data/raw/TibetanPlateau/ 下
-   两个变量目录）：
-     温度数据 → temperature_2m(日均温) / temperature_2m_max(日最高温)
-     降水数据 → total_precipitation_sum(日总降水) / total_precipitation_max(日最大降水)
-
-   查询链路：
-     前端选 变量 + 起止日期 → GET /api/query/list → 结果表(日期/均值)
-     → 点击"加载" → window.renderGeoTiffLayer(file_url, variable, date)
-
-   数据口径：变量与后端 config.VARIABLES 一致；均值单位由后端 /api/query/list
-   换算后经 data[].unit 返回，前端仅展示不换算（见设计文档 05 §4.3）。
-
-   依赖：window.UI / window.map / window.renderGeoTiffLayer(geotiff-render.js)
-   ============================================================ */
+/* 首页、查询、模拟、风险评估和决策页面共用的气象水文查询窗口。 */
 (function () {
   'use strict';
 
   // 变量元信息：label=中文 radio 文案；html 中用 radio value 存变量 ID
   const DIRS = {
+    snow: {
+      checkboxId: 'layer-snow-data', panelId: 'meteo-snow-subpanel',
+      name: 'meteo-snow-var', startId: 'meteo-snow-start', endId: 'meteo-snow-end',
+      btnId: 'meteo-snow-query', tableId: 'meteo-snow-table',
+      options: [
+        { value: 'snow_depth', label: '积雪深度' },
+        { value: 'snow_cover', label: '积雪覆盖率' }
+      ]
+    },
     temperature: {
       checkboxId: 'layer-temperature',
       panelId: 'meteo-temperature-subpanel',
@@ -31,8 +22,8 @@
       btnId: 'meteo-temp-query',
       tableId: 'meteo-temp-table',
       options: [
-        { value: 'temperature_2m', label: '日均温' },
-        { value: 'temperature_2m_max', label: '日最高温' }
+        { value: 'temperature_2m', label: '日平均气温' },
+        { value: 'temperature_2m_max', label: '日最高气温' }
       ]
     },
     precipitation: {
@@ -44,8 +35,8 @@
       btnId: 'meteo-precip-query',
       tableId: 'meteo-precip-table',
       options: [
-        { value: 'total_precipitation_sum', label: '日总降水' },
-        { value: 'total_precipitation_max', label: '日最大降水' }
+        { value: 'total_precipitation_sum', label: '日累计降水量' },
+        { value: 'total_precipitation_max', label: '日最大降水量' }
       ]
     }
   };
@@ -64,11 +55,72 @@
   function $(id) { return document.getElementById(id); }
   function toast(msg, type) { if (window.UI && UI.toast) UI.toast(msg, type || 'info'); }
 
+  function createWindow() {
+    const box = document.createElement('section');
+    box.id = 'meteo-window';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-labelledby', 'meteo-title');
+    box.innerHTML = `
+      <div class="meteo-head">
+        <i class="fa fa-sliders" aria-hidden="true"></i><strong id="meteo-title"></strong>
+        <button type="button" aria-label="关闭查询">×</button>
+      </div>`;
+    for (const cfg of Object.values(DIRS)) {
+      const panel = document.createElement('div');
+      panel.className = 'meteo-subpanel';
+      panel.id = cfg.panelId;
+      panel.hidden = true;
+      const unit = UNIT_BY_VAR[cfg.options[0].value];
+      const radios = cfg.options.map(({value, label}, i) =>
+        `<label class="meteo-radio"><input type="radio" name="${cfg.name}" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`
+      ).join('');
+      panel.innerHTML = `
+        <fieldset>
+          <legend>查询指标</legend>
+          <div class="meteo-options">${radios}</div>
+        </fieldset>
+        <div class="meteo-dates">
+          <label>开始日期<input type="date" id="${cfg.startId}" value="2024-06-01"></label>
+          <label>结束日期<input type="date" id="${cfg.endId}" value="2024-06-07"></label>
+        </div>
+        <div class="meteo-hint" role="status"></div>
+        <div class="meteo-actions">
+          <button type="button" class="meteo-btn" id="${cfg.btnId}"><i class="fa fa-search" aria-hidden="true"></i> 查询数据</button>
+        </div>
+        <div class="meteo-results">
+          <table class="meteo-result-table" id="${cfg.tableId}">
+            <thead><tr><th>日期</th><th>区域均值${unit ? '（' + unit + '）' : ''}</th><th>地图</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>`;
+      box.append(panel);
+    }
+    document.body.append(box);
+    return box;
+  }
+
   // ============ 初始化 ============
   function initMeteoQuery() {
     if (window.__meteoQueryInitialized) return;
     window.__meteoQueryInitialized = true;
 
+    const box = createWindow();
+    const head = box.querySelector('.meteo-head');
+    head.querySelector('button').onclick = () => closePanel(current);
+    document.addEventListener('keydown', e => {
+      if (current && e.key === 'Escape') closePanel(current);
+    });
+    head.onpointerdown = e => {
+      if (e.button || e.target.closest('button')) return;
+      head.setPointerCapture(e.pointerId);
+      const dx = e.clientX - box.offsetLeft, dy = e.clientY - box.offsetTop;
+      head.onpointermove = move => position(move.clientX - dx, move.clientY - dy);
+    };
+    head.onlostpointercapture = () => { head.onpointermove = null; };
+    const fit = () => { if (current) position(box.offsetLeft, box.offsetTop); };
+    window.addEventListener('resize', fit);
+    new ResizeObserver(fit).observe(box);
     Object.keys(DIRS).forEach(dir => bindDir(dir));
 
     // 变量切换：重查一次（保留旧日期，刷新范围可用性即可）
@@ -78,6 +130,32 @@
     });
   }
 
+  let current;
+  function position(x, y) {
+    const box = $('meteo-window');
+    box.style.left = Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8)) + 'px';
+    box.style.top = Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8)) + 'px';
+  }
+
+  function closePanel(dir) {
+    if (current !== dir) return;
+    $('meteo-window').hidden = true;
+    $(DIRS[dir].panelId).hidden = true;
+    current = null;
+  }
+
+  function openPanel(dir) {
+    const box = $('meteo-window');
+    const side = document.querySelector('.sidepanel').getBoundingClientRect();
+    if (current) $(DIRS[current].panelId).hidden = true;
+    $('meteo-title').textContent = $(DIRS[dir].checkboxId).labels[0].textContent.trim() + '查询';
+    $(DIRS[dir].panelId).hidden = false;
+    box.hidden = false;
+    if (!current) position(side.right + 12, side.top);
+    current = dir;
+    refreshRangeHint(dir);
+  }
+
   function bindDir(dir) {
     const cfg = DIRS[dir];
     const cb = $(cfg.checkboxId);
@@ -85,16 +163,43 @@
     const btn = $(cfg.btnId);
     if (!cb || !panel) return;
 
-    // checkbox 勾选 → 展开/收起面板；收起时移除已上图栅格
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.className = 'meteo-gear';
+    gear.innerHTML = '<i class="fa fa-cog" aria-hidden="true"></i>';
+    gear.title = cb.labels[0].textContent.trim() + '查询';
+    gear.setAttribute('aria-label', gear.title);
+    gear.setAttribute('aria-controls', 'meteo-window');
+    cb.parentElement.append(gear);
+    gear.onclick = event => {
+      event.stopPropagation();
+      if (cb.checked) openPanel(dir);
+      else cb.click();
+    };
     cb.addEventListener('change', () => {
-      panel.hidden = !cb.checked;
-      if (cb.checked) {
-        // 首次展开时拉取该分类默认变量的可用日期范围提示
-        refreshRangeHint(dir);
-      } else {
+      if (cb.checked) openPanel(dir);
+      else {
+        closePanel(dir);
         removeActiveLayer(dir);
       }
     });
+    if (cb.checked) openPanel(dir);
+    panel.addEventListener('change', () => {
+      $(cfg.tableId).querySelector('tbody').replaceChildren();
+    });
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'meteo-reset';
+    reset.textContent = '重置条件';
+    reset.onclick = () => {
+      panel.querySelectorAll('input').forEach(input => {
+        if (input.type === 'radio') input.checked = input.defaultChecked;
+        else input.value = input.defaultValue;
+      });
+      $(cfg.tableId).querySelector('tbody').replaceChildren();
+      refreshRangeHint(dir);
+    };
+    btn.before(reset);
 
     if (btn) {
       btn.addEventListener('click', () => runQuery(dir));
@@ -108,17 +213,29 @@
     const startInput = $(cfg.startId);
     const endInput = $(cfg.endId);
     if (!varKey || !startInput || !endInput) return;
+    const hint = $(cfg.panelId).querySelector('.meteo-hint');
+    if (dir === 'snow') {
+      $(cfg.btnId).disabled = true;
+      hint.textContent = '正在检查积雪数据…';
+    }
     try {
       const res = await fetch(`/api/query/range?variable=${encodeURIComponent(varKey)}`);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error();
       const j = await res.json();
+      if (currentVar(dir) !== varKey) return;
+      if (dir === 'snow') {
+        if (j.status !== 'success') throw new Error();
+        $(cfg.btnId).disabled = !j.available;
+        hint.textContent = j.available ? '' : '该指标暂无数据，请选择其他指标。';
+      }
       if (j.status === 'success' && j.available) {
+        hint.textContent = `可用日期　${j.min_date} 至 ${j.max_date}`;
         startInput.min = j.min_date;
         endInput.max = j.max_date;
         if (!startInput.value) startInput.value = j.min_date;
         if (!endInput.value) endInput.value = j.max_date;
       }
-    } catch (e) { /* 静默：范围提示失败不影响主查询 */ }
+    } catch (e) { if (dir === 'snow' && currentVar(dir) === varKey) hint.textContent = '检查失败，请重新打开查询'; }
   }
 
   function currentVar(dir) {
@@ -145,7 +262,8 @@
       const res = await fetch(url);
       const j = await res.json();
       if (j.status !== 'success') throw new Error(j.message || '查询失败');
-      renderResult(dir, varKey, j.data || []);
+      if (currentVar(dir) === varKey && start === $(cfg.startId).value && end === $(cfg.endId).value)
+        renderResult(dir, varKey, j.data || []);
     } catch (e) {
       console.error('[meteo-query] 查询失败:', e);
       toast('查询失败：' + e.message, 'error');
@@ -159,7 +277,7 @@
   function renderResult(dir, varKey, rows) {
     const cfg = DIRS[dir];
     const tbody = $(cfg.tableId).querySelector('tbody');
-    const unit = UNIT_BY_VAR[varKey] || '';
+
     tbody.innerHTML = '';
     if (!rows.length) {
       toast('该日期范围内无数据', 'warning');
@@ -170,10 +288,10 @@
       const mean = r.mean_value == null ? '—' : Number(r.mean_value).toFixed(2);
       tr.innerHTML = `
         <td>${r.date || ''}</td>
-        <td>${mean} ${unit}</td>
+        <td>${mean}</td>
         <td><button type="button" class="meteo-load-btn"
              data-var="${varKey}" data-date="${r.date || ''}"
-             data-url="${escapeAttr(r.file_path || '')}">加载到地图</button></td>`;
+             data-url="${escapeAttr(r.file_path || '')}">显示图层</button></td>`;
       tbody.appendChild(tr);
     });
     tbody.querySelectorAll('.meteo-load-btn').forEach(b => {
@@ -203,14 +321,19 @@
       // 单选展示：先移除该分类上一次的图层
       removeActiveLayer(dir, true);
       const layer = await window.renderGeoTiffLayer(fileUrl, varKey, date);
+      if (!$(DIRS[dir].checkboxId).checked) {
+        window.removeGeoTiffLayer(layer);
+        return;
+      }
       activeLayer[dir] = layer;
-      toast('已加载到地图', 'success');
-      btn.textContent = '已上图';
+      closePanel(dir);
+      toast('图层已显示在地图上', 'success');
+      btn.textContent = '已显示';
     } catch (e) {
       console.error('[meteo-query] 上图失败:', e);
       toast('上图失败：' + e.message, 'error');
       btn.disabled = false;
-      btn.textContent = '加载到地图';
+      btn.textContent = '显示图层';
     }
   }
 
@@ -223,7 +346,7 @@
       // 复位该分类下所有"加载"按钮
       const tbody = $(DIRS[dir].tableId);
       if (tbody) tbody.querySelectorAll('.meteo-load-btn').forEach(b => {
-        b.disabled = false; b.textContent = '加载到地图';
+        b.disabled = false; b.textContent = '显示图层';
       });
     }
   }

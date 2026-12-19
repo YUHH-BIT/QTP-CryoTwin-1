@@ -7444,3 +7444,101 @@ body.rhs-v2 .sidepanel .layer-item label { font-size: 12px; }
   border-radius: 2px;
 }
 .sim-legend .lg-row span { white-space: nowrap; }
+
+/* 地图上的气象查询窗口 */
+#meteo-window {
+  position: fixed;
+  z-index: 35;
+  width: min(404px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  color: var(--text-primary);
+  background: linear-gradient(150deg, #142e47f7, #0b192bfa 65%);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(126,203,255,.32);
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #00112366;
+}
+#meteo-window[hidden] { display: none; }
+.meteo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 14px 20px; gap: 10px;
+  border-bottom: 1px solid var(--border-color);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+.meteo-head button, .layer-item .meteo-gear, .meteo-reset {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 5px 8px;
+}
+.layer-item .meteo-gear { margin-left: auto; font-size: 15px; }
+.meteo-head button { font-size: 22px; line-height: 1; }
+.meteo-head button:hover, .layer-item .meteo-gear:hover, .meteo-reset:hover {
+  color: var(--text-primary);
+  background: #60bfff26;
+}
+#meteo-window .meteo-subpanel { margin: 0; padding: 18px 20px 20px; border: none; }
+#meteo-title { flex: 1; color: #f1f8ff; font-size: 17px; font-weight: 600; }
+.meteo-head i { color: #68d8ff; font-size: 18px; }
+#meteo-window fieldset { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
+#meteo-window legend, #meteo-window .meteo-dates label {
+  display: block; padding: 0; color: #b9cee2; font-size: 13px; line-height: 20px;
+}
+.meteo-options, .meteo-dates, .meteo-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+.meteo-options {
+  padding: 4px; margin-top: 7px; gap: 4px; border-radius: 10px; background: #071525;
+}
+.meteo-options label { position: relative; margin: 0; }
+.meteo-options input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.meteo-options span {
+  display: block; text-align: center; color: #bfd0e4; font-size: 14px;
+  line-height: 34px; border-radius: 7px; border: 1px solid transparent;
+}
+.meteo-options label:hover span { background: #18334d; }
+.meteo-options input:checked + span { background: #164263; border-color: #337da7; color: #91e5ff; }
+.meteo-options input:focus-visible + span, #meteo-window button:focus-visible {
+  outline: 2px solid #70d9ff; outline-offset: 2px;
+}
+#meteo-window input[type="date"] {
+  display: block; width: 100%; min-width: 0; height: 40px; box-sizing: border-box;
+  margin: 7px 0 0; padding: 0 10px; border-radius: 8px; color-scheme: dark;
+  background: #09192b; color: #ecf6ff; border: 1px solid #39546e;
+  font: 14px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+}
+#meteo-window input[type="date"]:focus {
+  outline: none; border-color: #60d1ff; box-shadow: 0 0 0 3px #38bdf822;
+}
+#meteo-window input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .85; filter: none; }
+#meteo-window .meteo-hint { margin: 9px 0 0; font-size: 12px; color: #a9c3db; }
+.meteo-actions { margin-top: 20px; grid-template-columns: 2fr 3fr; }
+.meteo-actions button { height: 40px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.meteo-actions .meteo-reset { border: 1px solid #38516b; color: #c9dbef; }
+.meteo-actions .meteo-btn { background: #1675bc; color: white; }
+.meteo-actions .meteo-btn:hover:not(:disabled) { background: #1987d7; }
+.meteo-actions i { margin-right: 5px; }
+#meteo-window .meteo-btn:disabled { background: #24374a; color: #90a6bc; }
+.meteo-results { max-height: 32dvh; overflow: auto; margin-top: 18px; border-radius: 8px; }
+.meteo-results:has(tbody:empty) { display: none; }
+.meteo-results table { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.meteo-results th { position: sticky; top: 0; background: #1c354f; color: #cfe6fa; }
+.meteo-results :is(th,td) { padding: 9px 6px; text-align: center; }
+.meteo-results td { color: #daeaf9; }
+.meteo-results button { font-size: 12px; color: #79dcff; background: #164263; padding: 5px 8px; }
+@media (max-width: 370px) {
+  .meteo-dates { grid-template-columns: 1fr; }
+  #meteo-window .meteo-subpanel { padding: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #meteo-window:not([hidden]) { animation: meteo-open .18s ease-out; }
+  @keyframes meteo-open { from { opacity: 0; transform: translateX(-10px); } }
+}
