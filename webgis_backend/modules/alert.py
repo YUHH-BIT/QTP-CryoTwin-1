@@ -1037,14 +1037,16 @@ def flood_risk_assessment():
         basin_name_used = "全部流域"
         if basin != "all":
             try:
-                basin_geo_path = os.path.join(current_app.config["BASE_DIR"], "data", "raw", "geo", "TP_Basins_China.geojson")
+                basin_geo_path = os.path.join(current_app.config["BASE_DIR"], "data", "raw", "geo", "hydrology", "TP_Basins_China.geojson")
                 basin_gdf = gpd.read_file(basin_geo_path)
+                if not str(basin).isdecimal():
+                    return jsonify({"error": "流域索引无效，请重新选择流域"}), 400
                 idx = int(basin)
                 if 0 <= idx < len(basin_gdf):
                     geom = basin_gdf.geometry.iloc[idx]
                     # 探测流域名称字段
                     props = basin_gdf.drop(columns="geometry").iloc[idx].to_dict()
-                    name_field = next((k for k in ["NAME", "BASIN_NAME", "BAS_NM", "name", "BASIN", "PN", "BAS_NAME"]
+                    name_field = next((k for k in ["BasinName", "NAME", "BASIN_NAME", "BAS_NM", "name", "BASIN", "PN", "BAS_NAME"]
                                        if props.get(k) not in (None, "")), None)
                     basin_name_used = props.get(name_field, f"流域{idx + 1}") if name_field else f"流域{idx + 1}"
                     # CRS 对齐：流域(CRS84) → tif CRS
@@ -1054,11 +1056,16 @@ def flood_risk_assessment():
                     in_mask = geometry_mask(
                         [geom.__geo_interface__], out_shape=hazard_grid.shape,
                         transform=transform, invert=True)
+                    if not in_mask.any():
+                        return jsonify({"error": "所选流域与输入栅格没有重叠像元"}), 400
+                    from rasterio.windows import get_data_window
+                    basin_window = get_data_window(in_mask, nodata=False)
                     hazard_grid = np.where(in_mask, hazard_grid, 0)
                 else:
-                    current_app.logger.warning(f"流域索引 {idx} 越界，使用全部区域")
+                    return jsonify({"error": "流域索引越界，请重新选择流域"}), 400
             except Exception as e:
-                current_app.logger.warning(f"流域裁剪失败，使用全部区域: {e}")
+                current_app.logger.exception("流域裁剪失败")
+                return jsonify({"error": "流域裁剪失败，请检查流域边界数据"}), 500
 
         # 危险性归一化（仅在 hazard>0 即淹没区）
         hazard_valid = hazard_grid > 0
@@ -1197,6 +1204,10 @@ def flood_risk_assessment():
 
         def _write_tif(name, arr, dtype):
             prof = template_profile.copy()
+            if basin != "all":
+                arr = arr[basin_window.toslices()]
+                prof.update(height=arr.shape[0], width=arr.shape[1],
+                            transform=rasterio.windows.transform(basin_window, transform))
             prof.update(dtype=dtype, count=1, nodata=0, compress="lzw")
             p = os.path.join(out_dir, name)
             with rasterio.open(p, "w", **prof) as dst:
