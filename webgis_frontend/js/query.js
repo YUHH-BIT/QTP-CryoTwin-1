@@ -2,6 +2,27 @@
 // 弹窗结构统一为：标题 → 四框概要 → 事件记录 → 灾害影响区域 → 数据来源。
 // 事件记录逐条来自数据的 details 数组（由预处理按类型抽取），前端只做渲染，
 // 不再按图层维护第二套字段模板。
+const EVENT_GROUPS = {
+    outburst_floods: {
+        title: '冰湖溃决型洪水',
+        types: {
+            glacial_lake_floods: '冰湖溃决',
+            moraine_lake_floods: '冰碛湖溃决',
+            ice_dam_lake_floods: '冰坝湖溃决',
+            landslide_dam_floods: '滑坡堰塞湖溃决'
+        }
+    },
+    avalanche_events: {
+        title: '雪崩事件',
+        types: {
+            snow_avalanche: '雪崩',
+            slab_avalanche: '板状雪崩',
+            wet_snow_avalanche: '湿雪雪崩',
+            ice_snow_avalanche: '冰雪雪崩'
+        }
+    }
+};
+
 const DISASTER_TYPE_NAMES = {
     // legacy 数据集
     'rainfall_floods': '降雨型洪水',
@@ -43,39 +64,30 @@ const DISASTER_TYPE_NAMES = {
 // 改颜色/形状只需改这里，不会出现「图上一个色、图例另一个色」的漂移。
 // 形状按灾害大类定：洪水=圆（水珠/水面）、积雪=三角（山峰/雪线）、
 // 冰川=六边形（冰晶）、冻土=方（地表块体/栅格单元）；类内靠颜色区分具体类型。
-// 实测类内最小色差（CIEDE2000）：洪水 19.1 / 积雪 18.2 / 冰川 31.7，跨类无 ΔE<8 的撞色对。
-// 2026-12-11：洪水红-玫红区段与紫色两级、积雪相邻蓝色级原色差仅 12–16，
-// 小尺寸点符号下难以分辨；改为拉开色相与明度（洪水加入琥珀与浅紫，
-// 积雪改为「浅冰蓝-青-蓝-深海军蓝」四级），分布 / 编目类配色不动。
+const EVENT_COLORS = {
+    red: '#FF5252', orange: '#FF9416', yellow: '#FFDC32',
+    blue: '#38BDF8', purple: '#C084FC', green: '#2DD4A7'
+};
 const LAYER_STYLE = {
-    // —— 洪水灾害（圆形）：暖色，黄→橙→琥珀→红→玫红→紫 ——
-    'snowmelt_floods': { color: '#FACC15', shape: 'circle' },
-    'glacier_melt_floods': { color: '#FB923C', shape: 'circle' },
-    'mixed_floods': { color: '#B45309', shape: 'circle' },
-    'rainfall_floods': { color: '#EF4444', shape: 'circle' },
-    'glacial_lake_floods': { color: '#7F1D1D', shape: 'circle' },
-    'moraine_lake_floods': { color: '#DB2777', shape: 'circle' },
-    'ice_dam_lake_floods': { color: '#C084FC', shape: 'circle' },
-    'landslide_dam_floods': { color: '#4C1D95', shape: 'circle' },
-    // —— 积雪灾害（三角形）：冷蓝系，明度四级分层并拉开色相 ——
-    'snow_avalanche': { color: '#7DD3FC', shape: 'triangle' },
-    'slab_avalanche': { color: '#0891B2', shape: 'triangle' },
-    'wet_snow_avalanche': { color: '#3B82F6', shape: 'triangle' },
-    'ice_snow_avalanche': { color: '#0C4A6E', shape: 'triangle' },
-    // —— 冰川灾害（六边形）：靛紫为冰、灰为岩、青为滑塌、棕为泥石流 ——
-    'ice_avalanche': { color: '#818CF8', shape: 'hexagon' },
-    'ice_rock_avalanche': { color: '#4F46E5', shape: 'hexagon' },
-    'rock_avalanche': { color: '#94A3B8', shape: 'hexagon' },
-    'glacier_collapse': { color: '#14B8A6', shape: 'hexagon' },
-    'glacier_debris_flow': { color: '#92400E', shape: 'hexagon' },
-    'debris_flow': { color: '#D97706', shape: 'hexagon' },
-    // —— 冻土灾害（方形）：热融滑塌事件点 ——
-    'rts_qtp': { color: '#7C2D12', shape: 'square' },
-    // —— 分布 / 编目图层：保持原色、形状标为面，不参与事件点形状体系 ——
-    'avalanche_hazard': { color: '#4191CF', shape: 'polygon' },
-    'blizzard_hazard': { color: '#78A0BE', shape: 'polygon' },
-    'glacier_surging': { color: '#00BFFF', shape: 'polygon' },
-    'rts_qtp_distribution': { color: '#5C4033', shape: 'polygon' }
+    outburst_floods: { color: EVENT_COLORS.red, shape: 'circle' },
+    glacier_melt_floods: { color: EVENT_COLORS.orange, shape: 'circle' },
+    snowmelt_floods: { color: EVENT_COLORS.yellow, shape: 'circle' },
+    rainfall_floods: { color: EVENT_COLORS.blue, shape: 'circle' },
+    mixed_floods: { color: EVENT_COLORS.purple, shape: 'circle' },
+
+    avalanche_events: { color: EVENT_COLORS.blue, shape: 'triangle' },
+    blizzard_hazard: { color: '#93C5FD', shape: 'polygon', hatch: true },
+
+    ice_avalanche: { color: EVENT_COLORS.blue, shape: 'hexagon' },
+    ice_rock_avalanche: { color: EVENT_COLORS.purple, shape: 'hexagon' },
+    rock_avalanche: { color: EVENT_COLORS.red, shape: 'hexagon' },
+    glacier_collapse: { color: EVENT_COLORS.green, shape: 'hexagon' },
+    glacier_debris_flow: { color: EVENT_COLORS.yellow, shape: 'hexagon' },
+    debris_flow: { color: EVENT_COLORS.orange, shape: 'hexagon' },
+    glacier_surging: { color: '#22D3EE', shape: 'polygon' },
+
+    rts_qtp: { color: EVENT_COLORS.orange, shape: 'square' },
+    rts_qtp_distribution: { color: '#D6A268', shape: 'polygon' }
 };
 
 // 旧图层的数据集来源（与 query.html 右侧栏 disaster-source-note 文案一致）。
@@ -192,9 +204,49 @@ function formatYearRange(a, b) {
     return `${a}–${b}`;
 }
 
+async function fetchDisasterLayer(id, signal) {
+    const response = await fetch(`/api/disaster/${id}`, { signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+}
+
+// 同坐标合成一个可点击点，逐条保留不同来源的事件和具体类型。
+async function readDisasterLayer(id, signal) {
+    const group = EVENT_GROUPS[id];
+    if (!group) return fetchDisasterLayer(id, signal);
+
+    const ids = Object.keys(group.types);
+    const layers = await Promise.all(ids.map(key => fetchDisasterLayer(key, signal)));
+    const sites = new Map();
+    layers.forEach((layer, i) => {
+        const key = ids[i];
+        for (const feature of layer.features) {
+            const p = feature.properties;
+            const coords = feature.geometry.coordinates.join(',');
+            if (!sites.has(coords)) {
+                sites.set(coords, {
+                    type: 'Feature', geometry: feature.geometry,
+                    properties: { ...p, type_name: group.title, events: [], event_count: 0 }
+                });
+            }
+            const site = sites.get(coords).properties;
+            for (const event of p.events) {
+                const record = { ...event, subtype: group.types[key] };
+                if (!record.srcs?.length && !record.src) {
+                    record.src = p.source_text || p.Reference || p.F17 || LAYER_SOURCES[key];
+                }
+                site.events.push(record);
+            }
+            site.event_count = site.events.length;
+        }
+    });
+    return { type: 'FeatureCollection', features: Array.from(sites.values()) };
+}
+
 class DisasterLayerManager {
     constructor() {
         this.layers = {};
+        this.pending = new Map();
         // 事件列表的展开状态：跨弹窗保留，搜索定位后重开不会被重置
         this.eventsExpanded = false;
         this.init();
@@ -244,16 +296,16 @@ class DisasterLayerManager {
 
         // 移除现有图层
         if (this.layers[layerId]) {
-            window.map.removeLayer(this.layers[layerId]);
+            this.removeLayer(layerId);
         }
 
+        this.pending.get(layerId)?.abort();
+        const request = new AbortController();
+        this.pending.set(layerId, request);
         try {
-            // 加载GeoJSON数据
-            const response = await fetch(`/api/disaster/${layerId}`);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            
-            const geojsonData = await response.json();
-            
+            const geojsonData = await readDisasterLayer(layerId, request.signal);
+            if (request.signal.aborted) return;
+
             // 创建矢量图层
             const vectorSource = new ol.source.Vector({
                 features: new ol.format.GeoJSON().readFeatures(geojsonData, {
@@ -272,80 +324,87 @@ class DisasterLayerManager {
                 source: vectorSource,
                 style: this.getLayerStyle(layerId),
                 title: `disaster-${layerId}`,
-                zIndex: 100,
+                zIndex: LAYER_STYLE[layerId]?.shape === 'polygon' ? 99 : 100,
                 visible: true
             });
 
             // 添加到地图
+            vectorLayer.set('eventPoints', LAYER_STYLE[layerId]?.shape !== 'polygon');
             window.map.addLayer(vectorLayer);
             this.layers[layerId] = vectorLayer;
             
             // 添加点击事件处理
-            this.addClickInteraction(vectorLayer);
+            vectorLayer.set('clickInteraction', this.addClickInteraction(vectorLayer));
+            this.enablePointHover();
             
             console.log(`图层 ${layerId} 加载成功`);
             
         } catch (error) {
+            if (request.signal.aborted) return;
             console.error(`加载图层 ${layerId} 失败:`, error);
             alert(`加载 ${layerId} 图层失败`);
+        } finally {
+            if (this.pending.get(layerId) === request) this.pending.delete(layerId);
         }
     }
 
     removeLayer(layerId) {
+        this.pending.get(layerId)?.abort();
         console.log('移除灾害图层:', layerId);
         
         if (this.layers[layerId]) {
-            window.map.removeLayer(this.layers[layerId]);
+            const layer = this.layers[layerId];
+            if (this.hovered?.layer === layer) this.setHoveredPoint(null);
+            window.map.removeInteraction(layer.get('clickInteraction'));
+            window.map.removeLayer(layer);
             delete this.layers[layerId];
             console.log(`图层 ${layerId} 移除成功`);
         }
     }
 
+    enablePointHover() {
+        if (this.hoverEnabled) return;
+        this.hoverEnabled = true;
+        window.map.on('pointermove', event => {
+            if (event.dragging || event.originalEvent?.pointerType === 'touch') {
+                this.setHoveredPoint(null);
+                return;
+            }
+            const hit = window.map.forEachFeatureAtPixel(event.pixel,
+                (feature, layer) => ({ feature, layer }), {
+                    layerFilter: layer => layer.get('eventPoints') === true
+                });
+            this.setHoveredPoint(hit);
+        });
+        window.map.getViewport().addEventListener('pointerleave', () => this.setHoveredPoint(null));
+    }
+
+    setHoveredPoint(hit) {
+        const previous = this.hovered;
+        if (previous?.feature === hit?.feature) return;
+        this.hovered = hit;
+        previous?.layer.changed();
+        if (hit && previous?.layer !== hit.layer) hit.layer.changed();
+    }
+
     getLayerStyle(layerId) {
-        // 配色与形状统一读文件顶部的 LAYER_STYLE（与右侧栏图例同源，改一处两边同步）。
-        // 形状按大类：洪水圆、积雪三角、冰川六边形、冻土方；类内靠颜色分类型。
-        const hex2rgb = (h) => [
-            parseInt(h.slice(1, 3), 16),
-            parseInt(h.slice(3, 5), 16),
-            parseInt(h.slice(5, 7), 16)
-        ];
-
         const entry = LAYER_STYLE[layerId] || { color: '#808080', shape: 'circle' };
-        const shape = entry.shape;
-        const color = hex2rgb(entry.color);
-
-        // 创建填充样式
-        let fillStyle;
-
-        if (layerId === 'avalanche_hazard') {
-            // 雪崩灾害 - 斜线填充
-            fillStyle = this.createDiagonalLinePattern(color);
-        } else if (layerId === 'blizzard_hazard') {
-            // 风吹雪灾害 - 点填充
-            fillStyle = this.createDotPattern(color);
-        } else {
-            // 其他灾害 - 普通填充
-            fillStyle = new ol.style.Fill({
-                color: `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.3)`
+        const { shape, color } = entry;
+        if (shape === 'polygon') {
+            return new ol.style.Style({
+                fill: entry.hatch ? this.createDiagonalLinePattern(color)
+                    : new ol.style.Fill({ color: color + '40' }),
+                stroke: new ol.style.Stroke({ color, width: 1.5 })
             });
         }
-
-        const strokeStyle = new ol.style.Stroke({
-            color: `rgb(${color[0]}, ${color[1]}, ${color[2]})`,
-            width: 2
-        });
-        const pointFill = new ol.style.Fill({
-            color: `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.8)`
-        });
-        const pointStroke = new ol.style.Stroke({
-            color: 'rgb(255, 255, 255)',
-            width: 2
-        });
+        const pointFill = new ol.style.Fill({ color: color + 'F2' });
+        const normalStroke = new ol.style.Stroke({ color: '#0F172A', width: 1.2 });
+        const hoverStroke = new ol.style.Stroke({ color: '#FFFFFF', width: 2 });
 
         // 半径按事件次数分级，同一「半径+形状」只建一次 Style。
         // 形状尺寸略作补偿：方/三角/六边形在同等外接半径下视觉面积比圆小，放大一点才等重。
         const cache = {};
-        const imageFor = (radius) => {
+        const imageFor = (radius, pointStroke) => {
             if (shape === 'square') {
                 // 旋转 45° 的四边 RegularShape = 正方形（冻土：地表块体）
                 return new ol.style.RegularShape({
@@ -383,15 +442,15 @@ class DisasterLayerManager {
                 stroke: pointStroke
             });
         };
-        const byRadius = (radius) => {
-            if (!cache[radius]) {
-                cache[radius] = new ol.style.Style({
-                    image: imageFor(radius),
-                    stroke: strokeStyle,
-                    fill: fillStyle
+        const byRadius = (radius, hover) => {
+            const key = hover ? 'hover' + radius : radius;
+            if (!cache[key]) {
+                cache[key] = new ol.style.Style({
+                    image: imageFor(hover ? radius + 2 : radius, hover ? hoverStroke : normalStroke),
+                    zIndex: hover ? 5 : 0
                 });
             }
-            return cache[radius];
+            return cache[key];
         };
 
         // 点位要素按 event_count 分档：1–2 次小、3–9 次中、10 次以上大；
@@ -400,79 +459,27 @@ class DisasterLayerManager {
         // 是一条河而不是一个灾害点。旧图层要素没有 event_count，按 6 绘制。
         return (feature) => {
             const n = feature.get('event_count');
-            if (!n) return byRadius(6);
-            if (feature.get('granularity') === 'area') return byRadius(4);
-            if (n >= 10) return byRadius(11);
-            if (n >= 3) return byRadius(8);
-            return byRadius(5);
+            const radius = !n ? 6 : feature.get('granularity') === 'area' ? 4
+                : n >= 10 ? 11 : n >= 3 ? 8 : 5;
+            return byRadius(radius, this.hovered?.feature === feature);
         };
     }
 
     createDiagonalLinePattern(color) {
-        // 创建斜线图案
         const canvas = document.createElement('canvas');
         const size = 10;
-        canvas.width = size;
-        canvas.height = size;
-        
+        canvas.width = canvas.height = size;
         const ctx = canvas.getContext('2d');
-        
-        // 绘制斜线
-        ctx.strokeStyle = `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.6)`;
-        ctx.lineWidth = 1;
-        
+        ctx.fillStyle = color + '33';
+        ctx.fillRect(0, 0, size, size);
+        ctx.strokeStyle = color + '99';
         ctx.beginPath();
-        ctx.moveTo(0, size);
-        ctx.lineTo(size, 0);
+        for (const offset of [0, size, 2 * size]) {
+            ctx.moveTo(offset - size, size);
+            ctx.lineTo(offset, 0);
+        }
         ctx.stroke();
-        
-        ctx.beginPath();
-        ctx.moveTo(-size/2, size/2);
-        ctx.lineTo(size/2, -size/2);
-        ctx.stroke();
-        
-        return new ol.style.Fill({
-            color: ctx.createPattern(canvas, 'repeat')
-        });
-    }
-
-    createDotPattern(color) {
-        // 创建点图案 - 更密集的点填充
-        const canvas = document.createElement('canvas');
-        const size = 6; // 减小图案尺寸以增加密度
-        canvas.width = size;
-        canvas.height = size;
-        
-        const ctx = canvas.getContext('2d');
-        
-        // 绘制多个点以增加密度
-        ctx.fillStyle = `rgba(${color[0]}, ${color[1]}, ${color[2]}, 0.6)`;
-        
-        // 中心点
-        ctx.beginPath();
-        ctx.arc(size/2, size/2, 1, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        // 四个角落的点
-        ctx.beginPath();
-        ctx.arc(1, 1, 0.8, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        ctx.beginPath();
-        ctx.arc(size-1, 1, 0.8, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        ctx.beginPath();
-        ctx.arc(1, size-1, 0.8, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        ctx.beginPath();
-        ctx.arc(size-1, size-1, 0.8, 0, 2 * Math.PI);
-        ctx.fill();
-        
-        return new ol.style.Fill({
-            color: ctx.createPattern(canvas, 'repeat')
-        });
+        return new ol.style.Fill({ color: ctx.createPattern(canvas, 'repeat') });
     }
 
     addClickInteraction(layer) {
@@ -533,6 +540,7 @@ class DisasterLayerManager {
         });
 
         window.map.addInteraction(selectInteraction);
+        return selectInteraction;
     }
 
     showDisasterPopup(feature) {
@@ -786,11 +794,12 @@ class DisasterLayerManager {
         const srcNo = firstSrc && srcReg && srcReg.index ? srcReg.index.get(srcKey(firstSrc)) : null;
 
         let html = '<div class="ev-item">';
-        const hasMetaLine = !!(when || cause || srcNo);
+        const hasMetaLine = !!(when || cause || e.subtype || srcNo);
         if (hasMetaLine) {
             html += '<div class="ev-line">';
             if (when) html += `<span class="ev-time">${escapeHtml(when)}</span>`;
             if (cause) html += `<span class="ev-cause">${escapeHtml(cause)}</span>`;
+            if (e.subtype) html += `<span class="ev-subtype">${escapeHtml(e.subtype)}</span>`;
             if (srcNo) html += `<span class="ev-src-idx">来源 ${srcNo}</span>`;
             html += '</div>';
         }
@@ -823,7 +832,7 @@ class DisasterLayerManager {
             }
             html += '</div>';
         }
-        if (!when && !cause && !narrative.length && !facts.length) {
+        if (!when && !cause && !e.subtype && !narrative.length && !facts.length) {
             html += '<div class="ev-extra">暂无</div>';
         }
         html += '</div>';
@@ -1541,30 +1550,10 @@ class DisasterSidebarManager {
 
     syncLayerStates() {
         // 同步现有图层勾选状态到侧边栏 - 支持所有灾害类型
-        const layerTypes = [
-            // 洪水
-            'rainfall-floods', 'snowmelt-floods', 'glacier-melt-floods', 'mixed-floods',
-            'glacial-lake-floods', 'moraine-lake-floods', 'ice-dam-lake-floods',
-            'landslide-dam-floods',
-            // 雪崩 / 崩塌
-            'avalanche-hazard', 'blizzard-hazard', 'slab-avalanche', 'snow-avalanche',
-            'wet-snow-avalanche', 'ice-snow-avalanche', 'ice-avalanche',
-            'ice-rock-avalanche', 'rock-avalanche',
-            // 泥石流 / 冰川 / 冻土
-            'glacier-debris-flow', 'debris-flow', 'glacier-collapse', 'glacier-surging',
-            'rts-qtp', 'rts-qtp-distribution', 'blizzard', 'snow-cover', 'glacier-failure',
-            'permafrost-melt', 'ground-subsidence'
-        ];
-        
-        layerTypes.forEach(layerType => {
-            const sidebarCheckbox = document.getElementById(`sidebar-layer-${layerType}`);
-            
-            if (sidebarCheckbox) {
-                // 检查图层是否已加载
-                const layerId = layerType.replace(/-/g, '_');
-                const isLayerLoaded = window.disasterLayerManager.layers[layerId] !== undefined;
-                sidebarCheckbox.checked = isLayerLoaded;
-            }
+        document.querySelectorAll('.disaster-layer-checkbox-sidebar').forEach(checkbox => {
+            const id = checkbox.id.replace('sidebar-layer-', '').replace(/-/g, '_');
+            const manager = window.disasterLayerManager;
+            checkbox.checked = !!manager.layers[id] || manager.pending.has(id);
         });
     }
 
@@ -1576,6 +1565,9 @@ class DisasterSidebarManager {
             const item = checkbox.closest('.disaster-layer-item-sidebar');
             if (item) item.classList.add('loading');
             Promise.resolve(window.disasterLayerManager.loadLayer(layerId)).finally(() => {
+                const manager = window.disasterLayerManager;
+                if (manager.pending.has(layerId)) return;
+                checkbox.checked = !!manager.layers[layerId];
                 if (item) item.classList.remove('loading');
             });
         } else {
@@ -1605,6 +1597,7 @@ function renderSidebarLegend() {
         const mark = document.createElement('span');
         mark.className = `dl-shape dl-${entry.shape}`;
         mark.style.setProperty('--dl-color', entry.color);
+        if (entry.hatch) mark.classList.add('dl-hatch');
         mark.setAttribute('aria-hidden', 'true');
         label.insertBefore(mark, label.firstChild);
     });

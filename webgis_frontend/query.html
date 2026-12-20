@@ -9,7 +9,7 @@
   <!-- 使用多个CDN源确保OpenLayers加载成功 -->
   <link rel="stylesheet" href="css/lib/ol.css" />
   <!-- 平台样式 -->
-  <link rel="stylesheet" href="css/styles.css?v=20261220meteo4" />
+  <link rel="stylesheet" href="css/styles.css?v=20261220palette1" />
   <!-- user-menu.js 的账号设置弹窗依赖 ui-modal 样式 -->
   <link rel="stylesheet" href="css/components.css?v=20261211glass7" />
   <link href="css/lib/font-awesome.min.css" rel="stylesheet" />
@@ -101,19 +101,10 @@
       <div class="disaster-category-sidebar-content">
 
         <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-rainfall-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-rainfall-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">降雨型洪水</span>
-            <span class="disaster-layer-count-sidebar">94起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-snowmelt-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-snowmelt-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">融雪型洪水</span>
-            <span class="disaster-layer-count-sidebar">67起</span>
+          <input type="checkbox" id="sidebar-layer-outburst-floods" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-outburst-floods" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">冰湖溃决型洪水</span>
+            <span class="disaster-layer-count-sidebar">462起</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
@@ -128,46 +119,28 @@
           </label>
         </div>
         <div class="disaster-layer-item-sidebar">
+          <input type="checkbox" id="sidebar-layer-snowmelt-floods" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-snowmelt-floods" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">融雪型洪水</span>
+            <span class="disaster-layer-count-sidebar">67起</span>
+            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
+            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
+          </label>
+        </div>
+        <div class="disaster-layer-item-sidebar">
+          <input type="checkbox" id="sidebar-layer-rainfall-floods" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-rainfall-floods" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">降雨型洪水</span>
+            <span class="disaster-layer-count-sidebar">94起</span>
+            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
+            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
+          </label>
+        </div>
+        <div class="disaster-layer-item-sidebar">
           <input type="checkbox" id="sidebar-layer-mixed-floods" class="disaster-layer-checkbox-sidebar">
           <label for="sidebar-layer-mixed-floods" class="disaster-layer-label-sidebar">
             <span class="disaster-layer-name">混合型洪水</span>
             <span class="disaster-layer-count-sidebar">30起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-glacial-lake-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-glacial-lake-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">冰湖溃决型洪水</span>
-            <span class="disaster-layer-count-sidebar">278起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-moraine-lake-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-moraine-lake-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">冰碛湖溃决型洪水</span>
-            <span class="disaster-layer-count-sidebar">82起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-ice-dam-lake-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-ice-dam-lake-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">冰坝湖溃决型洪水</span>
-            <span class="disaster-layer-count-sidebar">48起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-landslide-dam-floods" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-landslide-dam-floods" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">滑坡堰塞湖溃决型洪水</span>
-            <span class="disaster-layer-count-sidebar">54起</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
@@ -181,10 +154,10 @@
       <div class="disaster-category-sidebar-content">
 
         <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-avalanche-hazard" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-avalanche-hazard" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">雪崩分布</span>
-            <span class="disaster-layer-count-sidebar">44条</span>
+          <input type="checkbox" id="sidebar-layer-avalanche-events" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-avalanche-events" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">雪崩事件</span>
+            <span class="disaster-layer-count-sidebar">61起</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
@@ -194,42 +167,6 @@
           <label for="sidebar-layer-blizzard-hazard" class="disaster-layer-label-sidebar">
             <span class="disaster-layer-name">风吹雪分布</span>
             <span class="disaster-layer-count-sidebar">62条</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-slab-avalanche" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-slab-avalanche" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">板状雪崩</span>
-            <span class="disaster-layer-count-sidebar">2起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-snow-avalanche" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-snow-avalanche" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">雪崩</span>
-            <span class="disaster-layer-count-sidebar">54起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-wet-snow-avalanche" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-wet-snow-avalanche" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">湿雪雪崩</span>
-            <span class="disaster-layer-count-sidebar">1起</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-ice-snow-avalanche" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-ice-snow-avalanche" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">冰雪雪崩</span>
-            <span class="disaster-layer-count-sidebar">4起</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
@@ -244,15 +181,6 @@
       <div class="disaster-category-sidebar-content">
 
 
-        <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-glacier-surging" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-glacier-surging" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">跃动冰川编目</span>
-            <span class="disaster-layer-count-sidebar">593条</span>
-            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
-            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
-          </label>
-        </div>
         <div class="disaster-layer-item-sidebar">
           <input type="checkbox" id="sidebar-layer-ice-avalanche" class="disaster-layer-checkbox-sidebar">
           <label for="sidebar-layer-ice-avalanche" class="disaster-layer-label-sidebar">
@@ -307,6 +235,15 @@
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
         </div>
+        <div class="disaster-layer-item-sidebar">
+          <input type="checkbox" id="sidebar-layer-glacier-surging" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-glacier-surging" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">跃动冰川编目</span>
+            <span class="disaster-layer-count-sidebar">593条</span>
+            <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
+            <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
+          </label>
+        </div>
 
       </div>
     </div>
@@ -317,19 +254,19 @@
 
 
         <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-rts-qtp-distribution" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-rts-qtp-distribution" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">热融滑塌分布</span>
-            <span class="disaster-layer-count-sidebar">2669条</span>
+          <input type="checkbox" id="sidebar-layer-rts-qtp" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-rts-qtp" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">热融滑塌事件</span>
+            <span class="disaster-layer-count-sidebar">6890起</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
         </div>
         <div class="disaster-layer-item-sidebar">
-          <input type="checkbox" id="sidebar-layer-rts-qtp" class="disaster-layer-checkbox-sidebar">
-          <label for="sidebar-layer-rts-qtp" class="disaster-layer-label-sidebar">
-            <span class="disaster-layer-name">热融滑塌</span>
-            <span class="disaster-layer-count-sidebar">6890起</span>
+          <input type="checkbox" id="sidebar-layer-rts-qtp-distribution" class="disaster-layer-checkbox-sidebar">
+          <label for="sidebar-layer-rts-qtp-distribution" class="disaster-layer-label-sidebar">
+            <span class="disaster-layer-name">热融滑塌分布</span>
+            <span class="disaster-layer-count-sidebar">2669条</span>
             <span class="disaster-layer-check-mark"><i class="fa fa-check"></i></span>
             <span class="disaster-layer-loading"><i class="fa fa-spinner fa-spin"></i></span>
           </label>
@@ -567,7 +504,7 @@
 
 
   <script src="js/main.js?v=20261219intro"></script>
-  <script src="js/query.js?v=20261211colors3"></script>
+  <script src="js/query.js?v=20261221name1"></script>
 
   <!-- 气象水文栅格查询：自包含渲染 + 查询交互（需 main.js 先初始化 map） -->
   <script src="js/geotiff-render.js?v=20261211glass1"></script>
